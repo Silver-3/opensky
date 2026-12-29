@@ -813,6 +813,39 @@ test("the guard asks only for what could cost something", async () => {
   assert(asked[0].hand);
 });
 
+test("a key that only reads, edits or navigates never asks when it matters", async () => {
+  // The words go to the window that already has the keyboard, so a question
+  // per character or per navigation key would only make the person watch
+  // instead of work.
+  for (const [step, app] of [
+    [press("down", "none"), browser],
+    [press("backspace", "none"), browser],
+    [{ action: "type", text: "Hello", effect: "none" }, browser],
+    // Even a single key Opensky can't place carries no cost of its own.
+    [press("f5", "none"), browser],
+    [press("meta", "none"), browser],
+  ]) {
+    const { guard, asked } = setup({ front: () => app });
+    await guard.observe("frame");
+    await guard.before(step, async () => {});
+    assert.equal(asked.length, 0, step.text);
+  }
+  // A key that could cost something still asks, and so does a modifier chord
+  // Opensky can't read, so reordering or repeating it can't skip the question.
+  const mail = { id: "com.apple.mail", name: "Mail" };
+  for (const [step, app, kind] of [
+    [press("enter", "none"), terminal, "run"],
+    [press("ctrl+enter", "none"), browser, "send"],
+    [press("alt+primary+shift+v", "none"), browser, "unknown"],
+  ]) {
+    const { guard, asked } = setup({ front: () => app });
+    await guard.observe("frame");
+    await guard.before(step, async () => {});
+    assert.equal(asked.length, 1, step.text);
+    assert.equal(asked[0].kind, kind, step.text);
+  }
+});
+
 test("a numbered choice and a saved workflow still ask every time", async () => {
   const { guard, asked } = setup({});
   guard.observation = {

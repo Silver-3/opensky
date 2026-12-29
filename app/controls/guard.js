@@ -252,6 +252,17 @@ class Guard {
     if (item?.number != null) return true;
     const mode = this.reviewMode();
     if (mode === "never") return false;
+    // Keys carry the person's own words to the window that already has the
+    // keyboard, so a key only asks when it would cost something or is a
+    // modifier chord Opensky can't read (ASK-8). A question per character or
+    // per navigation key would only make the person watch instead of work.
+    if (keys(step) && mode === "matters")
+      return (
+        ["send", "pay", "delete", "run", "move", "record", "agree"].includes(
+          kind,
+        ) ||
+        (kind === "unknown" && String(step.text).includes("+"))
+      );
     // Ask when a mistake would pay, send, delete, move or record something.
     if (mode === "matters") return !!kind;
     return true;
