@@ -288,7 +288,7 @@ function hyprland() {
     await turn();
   };
   const down = () => desk.act([{ action: "press", text: "down" }], true);
-  return { desk, win, releases, focus, blur, remap, down };
+  return { desk, win, visibility, releases, focus, blur, remap, down };
 }
 
 test("Hyprland waits for both a successful release and blur in either order", async () => {
@@ -506,10 +506,13 @@ test("Hyprland never sends a key after a failed or interrupted handoff", async (
 
 test("a bar that Hyprland gave the keyboard isn’t taken for a click", async () => {
   for (const then of ["answer", "early answer", "click", "refusal", "Stop"]) {
-    const { desk, releases, focus, blur } = hyprland();
+    const { desk, visibility, releases, focus, blur } = hyprland();
     const client = desk.here();
     await client.act([{ action: "press", text: "down" }], true);
-    client.prepare();
+    // PRODUCT.md BAR-4: a request no longer parks the bar. A step aimed at
+    // the bar still does, so park it the way such a step does, and the
+    // handoff below is the one a restored bar makes.
+    assert.equal(visibility.park(), true);
     // The bar comes back so people can press Stop, and Hyprland focuses it.
     const answered = client.showStop();
     await turn();
@@ -578,18 +581,24 @@ test("a picture waits until the bar has let go of the keyboard on Hyprland", asy
   assert.ok(waits < 40);
 });
 
-test("a picture waits until the name of a button has faded on Hyprland", async () => {
-  for (const [x, wait] of [
-    [500, 200],
-    [700, 55],
-  ]) {
-    const { desk } = hyprland();
+// The old rule hid the bar when a request started, so the first picture
+// waited for a hovered button's name to fade out of it (200 ms) or for
+// Windows' late pictures (55 ms). PRODUCT.md BAR-4 keeps the bar in every
+// picture of the request: there is nothing to fade out and nothing to wait
+// for, wherever the pointer rests.
+test("a request start keeps the bar in the picture on Hyprland", async () => {
+  for (const x of [500, 700]) {
+    const { desk, win } = hyprland();
     const waits = [];
     desk.x = x;
     desk.wait = (ms) => waits.push(ms);
     desk.here().prepare();
     await turn();
-    assert.deepEqual(waits, [wait]);
+    assert.deepEqual(waits, []);
+    assert.equal(win.isVisible(), true);
+    // The request still proceeds, with the bar up.
+    await desk.act([{ action: "press", text: "down" }], true);
+    assert.deepEqual(desk.keys, [["editor", "down"]]);
     desk.cancel();
   }
 });

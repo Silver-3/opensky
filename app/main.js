@@ -3291,18 +3291,11 @@ function connect() {
   // Only when a request is on its way. While somebody is still talking, the
   // bar stays, with Stop in reach.
   function prepare() {
-    if (!reviewing() && visibility.park()) {
+    // The bubble stays on screen for the whole request, so the person can
+    // watch the work and reach Stop. A step aimed at the bar still parks it
+    // for that step, or the click would land on the bar instead of the window.
+    if (!reviewing())
       presence?.setToolTip(voice ? listeningTip() : tr("Opensky · Working"));
-      // A button's name shows below it, in a window of its own. Hyprland fades
-      // that out for 0.15 seconds after the bar is gone.
-      const named =
-        driver.hypr && contains(bar.getBounds(), screen.getCursorScreenPoint());
-      // Windows still sends pictures with the bar for a moment. Opensky would
-      // take it for a change on the screen and not send the step.
-      settled = delay(named ? 200 : windows ? pictureLag : 55);
-      // By then the system has let go of the bar.
-      redraw?.soon(30);
-    }
   }
   // The image stays bound to its original target while the bar is visible.
   // A click on the bar, even if focus later moves away, stops this request.

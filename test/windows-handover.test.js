@@ -296,6 +296,10 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
         shared: () => shared().id,
         cancel: () => cancel(),
         place: () => followScreen(),
+        // Park the bar the way a step whose point is on it does. PRODUCT.md
+        // BAR-4: a request no longer hides the bar; only such a step, a copy
+        // of the screen or a command from the bar still does.
+        park: () => visibility.park(),
         reads() {
           guard.access.focus = async () => state.focused?.();
         },
@@ -2174,7 +2178,11 @@ async function spokenRequest(t, desk = desktop(t)) {
   return { desk, client, push };
 }
 
-test("the bar leaves the picture before reviewing a spoken screenshot", async (t) => {
+// PRODUCT.md BAR-4: a request no longer hides the bar up front, so the
+// question for a spoken screenshot is shown with the bar up. The bar still
+// leaves for the copy itself, and Stop here lands before that — the copy
+// never starts, so the bar never hides for it.
+test("a spoken screenshot is reviewed with the bar up, and Stop cancels the copy", async (t) => {
   const desk = desktop(t);
   const client = desk.api.localVoice();
   desk.front = "editor";
@@ -2190,7 +2198,8 @@ test("the bar leaves the picture before reviewing a spoken screenshot", async (t
   const step = { action: "copy_region", x: 0, y: 0, w: 1000, h: 1000 };
   await assert.rejects(client.act([step], true), { name: "AbortError" });
   assert.ok(desk.asked);
-  assert.equal(desk.proposal.frame, "desktop");
+  assert.equal(desk.proposal.frame, "desktop with bar");
+  assert.equal(hidden, false);
 });
 
 test("Stop while hiding the bar prevents screenshot capture", async (t) => {
@@ -2206,7 +2215,10 @@ test("Stop while hiding the bar prevents screenshot capture", async (t) => {
     const step = { action: "copy_region", x: 0, y: 0, w: 1000, h: 1000 };
     const source = spoken ? client : desk.api;
     await assert.rejects(source.act([step], true), /Cancelled/);
-    assert.ok(!desk.asked);
+    // PRODUCT.md BAR-4: the bar stays up for the question, so a spoken copy
+    // is asked about first and a typed local one still is not. Both hide the
+    // bar for the copy itself, and Stop there still prevents the capture.
+    assert.equal(desk.asked === true, spoken);
   }
 });
 
@@ -2342,7 +2354,10 @@ async function localReply(t, { hidden = false, question = false } = {}) {
   assert.equal(desk.bar.isVisible(), !hidden);
   assert.equal(desk.bar.isFocused(), false);
   assert.equal(desk.front, "editor");
-  assert.deepEqual(pictures, [["frame", false]]);
+  // PRODUCT.md BAR-4: the request no longer hides the bar, so its first
+  // picture shows the bar too — unless the person hid it, and then it stays
+  // out of the way hidden.
+  assert.deepEqual(pictures, [["frame", !hidden]]);
   t.after(() => desk.api.stop());
   return {
     desk,
@@ -2356,7 +2371,10 @@ async function localReply(t, { hidden = false, question = false } = {}) {
   };
 }
 
-test("a slow local reply keeps Stop in reach and the bar out of later pictures", async (t) => {
+// PRODUCT.md BAR-4: the bar no longer leaves for the pictures, so Stop is
+// in reach the whole time and the bar is in the later pictures too — a bar
+// the person hid stays hidden.
+test("a slow local reply keeps Stop in reach with the bar in the pictures", async (t) => {
   for (const hidden of [false, true]) {
     const { desk, reply, pictures } = await localReply(t, { hidden });
     await reply({
@@ -2368,8 +2386,8 @@ test("a slow local reply keeps Stop in reach and the bar out of later pictures",
       effect: "none",
     });
     assert.deepEqual(pictures, [
-      ["frame", false],
-      ["zoom", false],
+      ["frame", !hidden],
+      ["zoom", !hidden],
     ]);
     assert.equal(desk.ended.at(-1).text, "Done");
     assert.equal(desk.bar.isVisible(), !hidden);
@@ -2380,41 +2398,56 @@ test("a slow local reply keeps Stop in reach and the bar out of later pictures",
   assert.equal(desk.ended.at(-1).text, "The editor.");
 });
 
-test("a long wait after a foreground close-up brings Stop back without stealing focus", async (t) => {
+// PRODUCT.md BAR-4: a request no longer hides the bar, so a 600 ms wait has
+// nothing to bring back and no handoff to steal focus. Stop stays in reach
+// the whole time, and a Stop during the next action still beats any input.
+test("a long wait after a foreground close-up leaves Stop in reach without stealing focus", async (t) => {
   const { desk, client } = await spokenRequest(t);
   desk.picture = () => "desktop";
   await client.frame();
-  assert.equal(desk.bar.isVisible(), false);
+  assert.equal(desk.bar.isVisible(), true);
   await desk.pass(600);
   assert.equal(desk.bar.isVisible(), true);
+  assert.equal(desk.barFocused, false);
   await client.zoom({}, null, {
     zoom: async () => {
-      assert.equal(desk.bar.isVisible(), false);
+      assert.equal(desk.bar.isVisible(), true);
     },
   });
   await desk.pass(600);
   assert.equal(desk.bar.isVisible(), true);
   assert.equal(desk.front, "editor");
+  assert.equal(desk.barFocused, false);
+  // No question in the way, so Stop lands while the pointer borrows for the
+  // click — before the click can be sent.
+  desk.api.asks = "never";
   desk.later(1, desk.api.stop);
   await assert.rejects(client.act([click]), /Cancelled/);
   assert.deepEqual(desk.sent, []);
   assert.equal(desk.bar.isVisible(), true);
 });
 
+// PRODUCT.md BAR-4: a request no longer hides the bar, so a 600 ms wait has
+// nothing to bring back. A step aimed at the bar still parks it, and the
+// reply's gate must still hear a click on the bar after it comes back.
 test("a slow local observation preserves an intervening click on the restored bar", async (t) => {
   const { desk, client } = await spokenRequest(t);
   desk.picture = () => "desktop";
   await client.frame();
   await desk.pass(600);
   assert.equal(desk.bar.isVisible(), true);
-  desk.api.barFocused();
+  assert.equal(desk.api.park(), true);
   const beforeAction = client.showStop();
   assert.equal(typeof beforeAction, "function");
+  desk.api.barFocused();
   await assert.rejects(beforeAction(), /You took control/);
   assert.deepEqual(desk.sent, []);
 });
 
-test("a local reply can act once with the bar out of the way", async (t) => {
+// PRODUCT.md BAR-4: the bar no longer leaves for the pictures, so it is
+// still up when the click lands — away from it, at 500,500 — and stays up.
+// The reply still acts exactly once.
+test("a local reply can act once while the bar stays up", async (t) => {
   const { desk, reply } = await localReply(t);
   desk.onClick = () => {
     desk.frame = "data:image/jpeg;base64,ZGVm";
@@ -2422,38 +2455,56 @@ test("a local reply can act once with the bar out of the way", async (t) => {
   };
   await reply({ ...click, effect: "none" });
   assert.deepEqual(desk.sent, [["click"]]);
-  assert.equal(desk.visibleAtClick, false);
+  assert.equal(desk.visibleAtClick, true);
   assert.equal(desk.bar.isVisible(), true);
 });
 
-test("the bar has left the late pictures of Windows before a step is checked", async (t) => {
+// Windows sends pictures of what changed up to 113 ms late. The bar used to
+// leave for the request, and a late picture of it could look like a change
+// on the screen, so the first picture waited those out. PRODUCT.md BAR-4
+// keeps the bar for the whole request: late pictures already show it, every
+// picture is the same screen, and there is nothing to wait for.
+test("the bar stays in the late pictures of Windows while a step is checked", async (t) => {
   const { desk, reply } = await localReply(t);
-  const { hide } = desk.bar;
-  let gone = Infinity;
-  desk.bar.hide = () => {
-    gone = desk.now;
-    return hide();
-  };
-  // What changes on the screen reaches its pictures up to 113 ms later.
+  const seen = [];
   Object.defineProperty(desk, "frame", {
-    get: () =>
-      "data:image/jpeg;base64," +
-      (desk.now < gone + 113 ? "YmFy" : desk.sent.length ? "ZGVm" : "YWJj"),
+    get: () => {
+      seen.push(desk.bar.isVisible());
+      return "data:image/jpeg;base64," + (desk.sent.length ? "ZGVm" : "YWJj");
+    },
   });
   desk.api.asks = "never";
   await reply({ action: "press", text: "ctrl+t", effect: "none" });
   assert.deepEqual(desk.sent, [["editor", "ctrl+t"]]);
   assert.equal(desk.ended.at(-1).text, "Done");
+  // The bar was in every picture, before and after the step.
+  assert.ok(seen.length > 1);
+  assert.ok(seen.every(Boolean));
 });
 
 test("Stop or new speech during a local reply invalidates the old action", async (t) => {
   for (const interrupt of ["stop", "speech", "stop while hiding"]) {
     const { desk, client, push, reply } = await localReply(t);
     client.speech.recognize = async () => "Make it blue";
+    // PRODUCT.md BAR-4: a request no longer hides the bar, so "stop while
+    // hiding" aims the click at the bar instead: the step parks it, as a
+    // step there does, and Stop lands in that hide before the click can be
+    // sent. No question in the way, so nothing asks about it first.
+    const aimed = interrupt === "stop while hiding";
+    const step = aimed
+      ? { ...click, y: 20, effect: "none" }
+      : { ...click, effect: "none" };
+    if (aimed) {
+      desk.api.asks = "never";
+      const { hide } = desk.bar;
+      desk.bar.hide = () => {
+        hide();
+        desk.later(1, desk.api.stop);
+      };
+    }
     if (interrupt === "stop") desk.api.stop();
     else if (interrupt === "speech") push(14, true);
-    else desk.later(1, desk.api.stop);
-    await reply({ ...click, effect: "none" });
+    await reply(step);
     assert.equal(desk.bar.isVisible(), true);
     assert.equal(desk.api.voice, interrupt === "speech");
     assert.deepEqual(desk.sent, []);
@@ -2488,7 +2539,9 @@ test("spoken Stop discards an in-flight action and takes no new picture", async 
   await new Promise(setImmediate);
   assert.equal(desk.api.voice, false);
   await reply({ ...click, effect: "none" });
-  assert.deepEqual(pictures, [["frame", false]]);
+  // Still exactly one picture — the one taken before Stop — and under
+  // PRODUCT.md BAR-4 it shows the bar, which never left for the request.
+  assert.deepEqual(pictures, [["frame", true]]);
   assert.deepEqual(desk.sent, []);
   assert.deepEqual(desk.ended, []);
   assert.ok(!desk.asked);
@@ -2497,8 +2550,13 @@ test("spoken Stop discards an in-flight action and takes no new picture", async 
 test("a local reply still requires the original target and an untouched bar", async (t) => {
   for (const refocus of [false, true]) {
     const { desk, reply } = await localReply(t);
-    if (refocus) desk.api.barFocused();
-    else desk.frame = "data:image/jpeg;base64,ZGVm";
+    if (refocus) {
+      // PRODUCT.md BAR-4: the bar never left, so there is no restored-bar
+      // gate to hear the click. A click on the bar gives it the keyboard,
+      // and the step's own focus check must still pause the request.
+      desk.barFocused = true;
+      desk.api.barFocused();
+    } else desk.frame = "data:image/jpeg;base64,ZGVm";
     await reply({ ...click, effect: "none" });
     assert.deepEqual(desk.sent, []);
     if (refocus) assert.equal(desk.ended.at(-1).kind, "paused");
@@ -2506,10 +2564,15 @@ test("a local reply still requires the original target and an untouched bar", as
   }
 });
 
+// PRODUCT.md BAR-4: a request no longer hides the bar, so what hides it here
+// is what still does: a bar the person hid, or one a step aimed at it parked.
+// New speech restores only the parked one, leaves the person's own hide
+// alone, and neither gives the bar the keyboard.
 test("new speech restores only a bar hidden by Opensky and leaves focus alone", async (t) => {
   for (const hiddenByUser of [false, true]) {
     const { desk, client, push } = await spokenRequest(t);
     if (hiddenByUser) desk.bar.hide();
+    else assert.equal(desk.api.park(), true);
     client.prepare();
     assert.equal(desk.bar.isVisible(), false);
     push(10, true);
