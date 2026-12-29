@@ -19,6 +19,7 @@ function permissions(
   env = process.env,
   has = available,
   gnome = false,
+  kde = false,
 ) {
   if (platform === "darwin") {
     const mic = system.getMediaAccessStatus("microphone");
@@ -49,16 +50,20 @@ function permissions(
         ] ?? "test",
       detail: "Standard apps only. Windows protects elevated windows.",
     };
-  if (gnome) {
+  if (gnome || kde) {
     const python = has("python3");
     return {
       input: python ? "test" : "help",
       screen: python ? "test" : "help",
       mic: "test",
       detail: python
-        ? "Choose a display and turn on “Allow Remote Interaction”."
+        ? kde
+          ? "Read the request, then press Allow in the Remote Control dialog."
+          : "Choose a display and turn on “Allow Remote Interaction”."
         : "Install python3 and recheck.",
-      screenDetail: "Uses the same GNOME permission as desktop control.",
+      screenDetail: kde
+        ? "Uses the same portal permission as desktop control."
+        : "Uses the same GNOME permission as desktop control.",
     };
   }
   const missing = (hypr ? ["hyprctl", "wtype", "wlrctl"] : ["xdotool"]).filter(

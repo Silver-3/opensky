@@ -19,6 +19,7 @@ let prefs,
   download,
   wave;
 const mac = () => prefs.platform === "darwin";
+const kde = () => prefs.kde === true;
 const micOff = () => ["settings", "restricted"].includes(prefs.permissions.mic);
 const here = () =>
   tr(
@@ -1092,9 +1093,11 @@ const screens = {
             "Let Opensky help on screen",
             mac()
               ? "macOS asks you to allow two things. Drag Opensky into each list and you’re done."
-              : prefs.gnome
-                ? "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share."
-                : "Opensky checks one picture of your screen on this computer, then discards it.",
+              : kde()
+                ? "Your desktop asks once. Read what Opensky will be able to do, then press Allow."
+                : prefs.gnome
+                  ? "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share."
+                  : "Opensky checks one picture of your screen on this computer, then discards it.",
           ];
     show(
       copy(tr(heading[0]), tr(heading[1]), true),
@@ -1128,9 +1131,11 @@ const screens = {
                     ? "Open System Settings"
                     : help
                       ? "Open the guide"
-                      : prefs.gnome
-                        ? "Choose a screen"
-                        : "Check screen",
+                      : kde()
+                        ? "Ask my desktop"
+                        : prefs.gnome
+                          ? "Choose a screen"
+                          : "Check screen",
                 ),
                 () => openAccess(fine(input) ? "scr" : "ctl"),
               ),
@@ -1391,7 +1396,9 @@ async function openAccess(kind) {
       // Closing the test stream leaves the permission at "test". Remember
       // the result only while this step is open.
       accessChecked =
-        prefs.gnome || (prefs.platform === "linux" && action === "screen");
+        prefs.gnome ||
+        prefs.kde ||
+        (prefs.platform === "linux" && action === "screen");
       go("access");
     }
   } catch {

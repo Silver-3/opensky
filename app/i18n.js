@@ -179,6 +179,7 @@ const korean = {
   "Continue for now": "일단 계속",
   "Open System Settings": "시스템 설정 열기",
   "Choose a screen": "화면 선택",
+  "Ask my desktop": "데스크톱에 요청",
   "Screen to share until you quit": "앱을 종료할 때까지 공유할 화면",
   "Main screen": "기본 화면",
   "The screen I’m using": "사용 중인 화면",
@@ -865,6 +866,8 @@ const korean = {
     "일시 중지 · 시간이 오래 걸리고 있습니다. 화면을 확인하고 잘 진행되고 있으면 계속하세요.",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "일시 중지 · GNOME에서 키보드 배열을 확인할 수 없습니다.",
+  "Paused · Your desktop couldn’t confirm your keyboard layout.":
+    "일시 중지 · 데스크톱에서 키보드 배열을 확인할 수 없습니다.",
 
   "Focus a window before opening Opensky.":
     "Opensky를 열기 전에 대상 창을 선택하세요.",
@@ -1060,8 +1063,10 @@ const korean = {
     "“로그인할 때 열기” 설정을 끄지 못했습니다.",
   "Can't verify the display selected in GNOME.":
     "GNOME에서 선택한 화면을 확인할 수 없습니다.",
-  "Input requires GNOME, Hyprland or an X11 session.":
-    "클릭과 입력은 GNOME, Hyprland 또는 X11 세션에서만 사용할 수 있습니다.",
+  "Opensky couldn’t match the shared screen to one display. With several screens on KDE, set “screen” in preferences.json to an output name, or use an X11 session.":
+    "Opensky가 공유한 화면을 하나의 디스플레이에 맞출 수 없습니다. KDE에서 화면이 여러 개이면 preferences.json의 “screen”에 출력 이름을 넣거나 X11 세션을 쓰세요.",
+  "Input requires GNOME, KDE Plasma, Hyprland or an X11 session.":
+    "클릭과 입력은 GNOME, KDE Plasma, Hyprland 또는 X11 세션에서만 사용할 수 있습니다.",
   "Hyprland rejected the action. Check your Hyprland version.":
     "Hyprland가 작업을 거부했습니다. Hyprland 버전을 확인하세요.",
   "Hyprland control currently requires a single active output.":
@@ -1259,6 +1264,7 @@ const simplifiedChinese = {
   "Continue for now": "暂时继续",
   "Open System Settings": "打开系统设置",
   "Choose a screen": "选择屏幕",
+  "Ask my desktop": "向桌面请求",
   "Screen to share until you quit": "退出前要共享的屏幕",
   "Main screen": "主屏幕",
   "The screen I’m using": "我正在使用的屏幕",
@@ -1872,6 +1878,8 @@ const simplifiedChinese = {
     "已暂停 · 这个任务用时较长。请查看屏幕，如果进展顺利，请选择“继续”。",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "已暂停 · GNOME 无法确认当前的键盘布局。",
+  "Paused · Your desktop couldn’t confirm your keyboard layout.":
+    "已暂停 · 桌面无法确认当前的键盘布局。",
 
   "Focus a window before opening Opensky.":
     "打开 Opensky 前，请先选中目标窗口。",
@@ -2125,8 +2133,10 @@ const simplifiedChinese = {
   "Opensky could not disable start at login.": "无法关闭“登录时打开”设置。",
   "Can't verify the display selected in GNOME.":
     "无法确认在 GNOME 中选择的显示器。",
-  "Input requires GNOME, Hyprland or an X11 session.":
-    "只有在 GNOME、Hyprland 或 X11 会话中才能点击和输入。",
+  "Opensky couldn’t match the shared screen to one display. With several screens on KDE, set “screen” in preferences.json to an output name, or use an X11 session.":
+    "Opensky 无法把共享的屏幕匹配到一个显示器。在 KDE 上如果有多个屏幕，请在 preferences.json 中把 “screen” 设为输出名称，或使用 X11 会话。",
+  "Input requires GNOME, KDE Plasma, Hyprland or an X11 session.":
+    "只有在 GNOME、KDE Plasma、Hyprland 或 X11 会话中才能点击和输入。",
   "Hyprland rejected the action. Check your Hyprland version.":
     "Hyprland 拒绝了该操作。请检查 Hyprland 的版本。",
   "Hyprland control currently requires a single active output.":
@@ -2321,6 +2331,7 @@ const traditionalChinese = {
   "Continue for now": "暫時繼續",
   "Open System Settings": "開啟系統設定",
   "Choose a screen": "選擇螢幕",
+  "Ask my desktop": "向桌面請求",
   "Screen to share until you quit": "結束程式前要分享的螢幕",
   "Main screen": "主螢幕",
   "The screen I’m using": "我正在使用的螢幕",
@@ -2935,6 +2946,8 @@ const traditionalChinese = {
     "已暫停 · 這項工作需要較長時間。請查看螢幕，如果進展順利，請選擇「繼續」。",
   "Paused · GNOME couldn’t confirm your keyboard layout.":
     "已暫停 · GNOME 無法確認目前的鍵盤配置。",
+  "Paused · Your desktop couldn’t confirm your keyboard layout.":
+    "已暫停 · 桌面無法確認目前的鍵盤配置。",
 
   "Focus a window before opening Opensky.":
     "開啟 Opensky 前，請先選取目標視窗。",
@@ -3188,8 +3201,10 @@ const traditionalChinese = {
   "Opensky could not disable start at login.": "無法關閉「登入時開啟」設定。",
   "Can't verify the display selected in GNOME.":
     "無法確認在 GNOME 中選擇的顯示器。",
-  "Input requires GNOME, Hyprland or an X11 session.":
-    "只有在 GNOME、Hyprland 或 X11 工作階段中才能點按和輸入。",
+  "Opensky couldn’t match the shared screen to one display. With several screens on KDE, set “screen” in preferences.json to an output name, or use an X11 session.":
+    "Opensky 無法將共享的螢幕比對到單一顯示器。在 KDE 上若有多個螢幕，請在 preferences.json 中將 “screen” 設為輸出名稱，或使用 X11 工作階段。",
+  "Input requires GNOME, KDE Plasma, Hyprland or an X11 session.":
+    "只有在 GNOME、KDE Plasma、Hyprland 或 X11 工作階段中才能點按和輸入。",
   "Hyprland rejected the action. Check your Hyprland version.":
     "Hyprland 拒絕了該操作。請檢查 Hyprland 的版本。",
   "Hyprland control currently requires a single active output.":

@@ -20,6 +20,9 @@ const waylandOnly = process.env.OPENSKY_WAYLAND_LOCAL === "1";
 const linux = process.platform === "linux";
 const driver = linux ? require("./linux").linux() : require("./native");
 const { wayland } = driver;
+// With several screens the person can pin which output Opensky shares by
+// naming it as "screen" in preferences.json. The screen in use is the default.
+if (driver.portal) driver.portal.screen = () => config && config.screen;
 if (waylandOnly && !wayland) {
   console.error(
     "OPENSKY_WAYLAND_LOCAL requires a niri or Sway Wayland session.",
@@ -507,8 +510,14 @@ const multiple = () =>
 const shared = () => {
   if (windowOnly.active) return windowOnly.display();
   if (!driver.gnome) return workScreen.display();
-  const display = portalDisplay(screen.getAllDisplays(), driver.portal.bounds);
-  if (!display) throw Error("Can't verify the display selected in GNOME.");
+  const bounds = driver.portal.bounds;
+  const display = portalDisplay(screen.getAllDisplays(), bounds);
+  if (!display)
+    throw Error(
+      driver.kde && bounds && bounds.positioned === false
+        ? "Opensky couldn’t match the shared screen to one display. With several screens on KDE, set “screen” in preferences.json to an output name, or use an X11 session."
+        : "Can't verify the display selected in GNOME.",
+    );
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
@@ -781,6 +790,7 @@ const permissionState = () =>
     undefined,
     undefined,
     driver.gnome,
+    driver.kde,
   );
 const login = new Login({ app });
 const updates = new Updates({
@@ -977,6 +987,7 @@ function settings() {
     platform: process.platform,
     hypr: !!driver.hypr,
     gnome: !!driver.gnome,
+    kde: !!driver.kde,
     permissions: permissionState(),
   };
 }

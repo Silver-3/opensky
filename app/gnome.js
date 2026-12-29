@@ -5,6 +5,16 @@ const path = require("node:path");
 
 const SILENT = 90000;
 const ENDED = "GNOME screen sharing ended.";
+// The portal driver serves GNOME and KDE Plasma on Wayland. `gnome: true` on
+// its driver means "a portal holds the session", which main.js reads as such.
+const endedFor = (desktop) =>
+  desktop === "kde" ? "KDE screen sharing ended." : ENDED;
+const installFor = (desktop, what) =>
+  "Install " +
+  what +
+  " to control " +
+  (desktop === "kde" ? "KDE Plasma" : "GNOME") +
+  " on Wayland.";
 const symbols = {
   enter: 0xff0d,
   tab: 0xff09,
@@ -34,12 +44,22 @@ function isGnomeWayland(env) {
     (env.XDG_CURRENT_DESKTOP || "").split(":").includes("GNOME"),
   );
 }
-
-// GNOME and Hyprland both position Opensky's windows through XWayland.
+function isKdeWayland(env) {
+  return Boolean(
+    env.WAYLAND_DISPLAY &&
+    !env.HYPRLAND_INSTANCE_SIGNATURE &&
+    (env.XDG_CURRENT_DESKTOP || "").split(":").includes("KDE"),
+  );
+}
+// The portal desktops and Hyprland position Opensky's windows through XWayland.
 function usesX11Overlay(env, platform = process.platform) {
   return (
     platform === "linux" &&
-    Boolean(env.HYPRLAND_INSTANCE_SIGNATURE || isGnomeWayland(env))
+    Boolean(
+      env.HYPRLAND_INSTANCE_SIGNATURE ||
+      isGnomeWayland(env) ||
+      isKdeWayland(env),
+    )
   );
 }
 
@@ -175,9 +195,18 @@ function portalSource(sources, displays, selected) {
 }
 
 class Portal {
-  constructor({ spawn = start, silent = SILENT } = {}) {
+  constructor({
+    spawn = start,
+    silent = SILENT,
+    desktop = "gnome",
+    screen = null,
+  } = {}) {
     this.spawn = spawn;
     this.silent = silent;
+    this.desktop = desktop;
+    // Set by the app: the output name to share when several exist.
+    this.screen = screen;
+    this.endedMessage = endedFor(desktop);
     this.requests = new Map();
     this.id = 0;
     this.touched = false;
@@ -195,7 +224,7 @@ class Portal {
     return this.resume();
   }
   resume() {
-    if (!this.allowed) return Promise.reject(Error(ENDED));
+    if (!this.allowed) return Promise.reject(Error(this.endedMessage));
     if (this.opening) return this.opening;
     const opening = (this.opening = this.connect().catch((e) => {
       // Stop and a new command can come first. Leave that session alone.
@@ -210,7 +239,7 @@ class Portal {
     // GNOME replaces the saved permission each time. Let a stopped session
     // hand back the new one before asking again.
     await this.gone;
-    if (!current()) throw Error(ENDED);
+    if (!current()) throw Error(this.endedMessage);
     // Use the system libraries and desktop session. Provider keys and the
     // AppImage's library overrides have no place in the Python helper.
     const env = { PATH: "/usr/bin:/bin" };
@@ -225,9 +254,11 @@ class Portal {
     const file = path
       .join(__dirname, "gnome-portal.py")
       .replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
+    const preferred =
+      (typeof this.screen === "function" ? this.screen() : this.screen) || "";
     const child = (this.child = this.spawn(
       "/usr/bin/python3",
-      ["-I", "-B", file],
+      ["-I", "-B", file, this.desktop, String(preferred)],
       { env, stdio: ["pipe", "pipe", "pipe"] },
     ));
     this.gone = new Promise((resolve) => {
@@ -253,14 +284,12 @@ class Portal {
       problem = (problem + text).slice(-2000);
     });
     child.stdin.on("error", () => {});
-    child.on("error", () =>
-      ended("Install python3 to control GNOME on Wayland."),
-    );
+    child.on("error", () => ended(installFor(this.desktop, "python3")));
     child.on("close", () =>
       ended(
         /No module named|Namespace .* not available/.test(problem)
-          ? "Install python3-gi to control GNOME on Wayland."
-          : ENDED,
+          ? installFor(this.desktop, "python3-gi")
+          : this.endedMessage,
       ),
     );
     child.stdout.on("data", (chunk) => {
@@ -321,7 +350,7 @@ class Portal {
             } catch {
               // Sharing can continue. GNOME will ask again next time.
             }
-          } else if (message.event === "closed") ended(ENDED);
+          } else if (message.event === "closed") ended(this.endedMessage);
           else {
             if (current() && !this.bounds) failure = message.error;
             this.settle(message);
@@ -331,12 +360,12 @@ class Portal {
     });
     // Until now the helper hasn't contacted GNOME, so Stop can just kill it.
     await Promise.race([ready, this.gone]);
-    if (!current()) throw Error(failure || ENDED);
+    if (!current()) throw Error(failure || this.endedMessage);
     this.contacted = true;
     restoring = this.skipRestore ? null : this.token.load();
     const { monitor } = await this.send("start", { token: restoring });
     restoring = null;
-    if (!current()) throw Error(ENDED);
+    if (!current()) throw Error(this.endedMessage);
     this.bounds = monitor;
     this.rest();
   }
@@ -344,7 +373,10 @@ class Portal {
   // listening can resume with its next request.
   rest() {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.disconnect(ENDED), this.silent);
+    this.timer = setTimeout(
+      () => this.disconnect(this.endedMessage),
+      this.silent,
+    );
     this.timer.unref?.();
   }
   settle(message, image) {
@@ -353,14 +385,18 @@ class Portal {
     this.requests.delete(message.id);
     if (message.error === "Unknown keyboard layout")
       request.reject(
-        Error("Paused · GNOME couldn’t confirm your keyboard layout."),
+        Error(
+          this.desktop === "kde"
+            ? "Paused · Your desktop couldn’t confirm your keyboard layout."
+            : "Paused · GNOME couldn’t confirm your keyboard layout.",
+        ),
       );
     else if (message.error) request.reject(Error(message.error));
     else request.resolve(image ? { ...message, image } : message);
   }
   send(op, values) {
     return new Promise((resolve, reject) => {
-      if (!this.child) throw Error(ENDED);
+      if (!this.child) throw Error(this.endedMessage);
       const id = ++this.id;
       this.requests.set(id, { resolve, reject });
       this.child.stdin.write(JSON.stringify({ ...values, id, op }) + "\n");
@@ -369,13 +405,14 @@ class Portal {
   async call(op, values) {
     const opening = this.resume();
     await opening;
-    if (!this.allowed || opening !== this.opening) throw Error(ENDED);
+    if (!this.allowed || opening !== this.opening)
+      throw Error(this.endedMessage);
     this.rest();
     return this.send(op, values);
   }
-  close(message = ENDED) {
+  close(message) {
     this.allowed = false;
-    this.disconnect(message);
+    this.disconnect(message || this.endedMessage);
   }
   disconnect(message) {
     clearTimeout(this.timer);
@@ -397,9 +434,11 @@ class Portal {
 }
 
 function gnome(options) {
-  const portal = new Portal(options);
+  const desktop = options.desktop === "kde" ? "kde" : "gnome";
+  const portal = new Portal({ ...options, desktop });
   return {
     gnome: true,
+    kde: desktop === "kde",
     // GNOME can forget skipTaskbar when a window hides. Keep both windows
     // out of the taskbar, but only the bar needs to be movable.
     windowTypes: { bar: "utility", overlay: "toolbar" },
@@ -462,6 +501,7 @@ function gnome(options) {
 module.exports = {
   gnome,
   isGnomeWayland,
+  isKdeWayland,
   usesX11Overlay,
   needsX11Relaunch,
   hyprlandScale,

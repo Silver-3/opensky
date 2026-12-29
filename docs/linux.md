@@ -1,6 +1,6 @@
 # Linux and Omarchy
 
-The 0.9.19 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). KDE Plasma and COSMIC on Wayland aren’t supported yet. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
+The 0.9.19 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland), [KDE Plasma on Wayland](#kde-plasma-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). COSMIC on Wayland isn’t supported yet. If your login screen offers an X11 session, use that one. Run Opensky as your regular user.
 
 ## 1. Install the desktop tools
 
@@ -18,6 +18,14 @@ yay -S --needed wlrctl
 ```sh
 sudo apt install python3-gi xdg-desktop-portal-gnome
 ```
+
+**On KDE Plasma with Wayland**, install the KDE portal backend and the same Python library, then log out and back in.
+
+```sh
+sudo apt install python3-gi xdg-desktop-portal-kde
+```
+
+On Arch, `xdg-desktop-portal-kde` and `python-gobject` cover it.
 
 For the tray icon, your desktop needs a status notifier host. To save an API key, unlock Secret Service or KWallet.
 
@@ -59,10 +67,10 @@ Keep the executable and its resources together. Add `~/.local/bin` to your deskt
 
 Hyprland can intercept Ctrl + Space and Esc. Run `omarchy menu keybindings --print` to check for conflicts, then copy the [Opensky shortcuts and window rules](../packaging/omarchy/opensky.lua) into `~/.config/hypr/bindings.lua`. These rules use Omarchy’s Lua configuration and keep the bar floating.
 
-| Shortcut | Terminal command | What it does |
-| --- | --- | --- |
-| Super + Alt + O | `opensky` | Open Opensky or bring the bar back. |
-| Super + Alt + Esc | `opensky --stop` | End the session and hide the bar. |
+| Shortcut          | Terminal command | What it does                        |
+| ----------------- | ---------------- | ----------------------------------- |
+| Super + Alt + O   | `opensky`        | Open Opensky or bring the bar back. |
+| Super + Alt + Esc | `opensky --stop` | End the session and hide the bar.   |
 
 If Opensky is outside your `PATH`, use the absolute path in both bindings. Try the stop shortcut before asking a model to control your desktop.
 
@@ -91,6 +99,26 @@ Opensky waits for GNOME to confirm the pointer position before clicking. Questio
 **If typing pauses while something moves.** GNOME doesn’t say which window has the keyboard, so Opensky makes sure the whole shared screen still looks the same before it types. A video or animation anywhere on it can pause the request. Pause the video, then choose **Carry on**. A single change, such as a notification, doesn’t pause it if you left the mouse and keyboard alone. Opensky can look again, click the box and type.
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
+
+## KDE Plasma on Wayland
+
+Open the AppImage or run `opensky` from the extracted archive. Install the portal dependencies listed above first.
+
+Opensky asks KDE for permission through the desktop portal, the same way it does on GNOME. It doesn’t need root, a shell extension or access to raw input devices. Opensky places its bar through XWayland and relaunches itself once so the bar and the shared screen count in the same units.
+
+1. When setup reaches **Let Opensky help on screen**, press **Ask my desktop**. Later, use **Settings → Access** or run a command.
+2. In the **Remote Control Requested** dialog, read what Opensky will be able to do and press **Allow**. Keep **Allow the application to do this without asking next time** checked to skip the dialog later.
+3. While a session lives, KWin shows a **Remote Control Started** notification. Stop in Opensky ends sharing too, and so does finishing the permission check. Otherwise it ends after 90 seconds without a command.
+
+**Take back control.** Click somewhere else while Opensky works: the pointer moves and Opensky notices. KDE doesn’t report when somebody else presses a key, so a keyboard takeover during a quiet step isn’t seen there; a mouse takeover always is. Moving the mouse without clicking doesn’t interrupt it.
+
+Opensky waits for the desktop to confirm the pointer position before clicking or scrolling, like on GNOME. Questions, marks and recordings need exactly one Electron display that matches the shared one in position and size. If the match is missing or ambiguous, it stops.
+
+**Several screens.** Opensky shares one screen at a time. When KDE offers more than one, it shares the screen you’re using. To keep it on one screen regardless of focus, write the output name — such as `eDP-1` — as `"screen"` in `preferences.json`.
+
+**Typing in other languages.** The helper reads the layout KWin holds for your session and can only press keys on it. For other characters, Opensky pastes the text and then puts your clipboard back. If it can’t save what’s on the clipboard first, it doesn’t paste. If the layout can’t be read, typing pauses until you check it again.
+
+**If a request pauses while something moves.** The portal screen only updates when something changes, so a video or animation anywhere on the shared screen can pause the request before Opensky types. Pause it, then choose **Carry on**. A single change, such as a notification, doesn’t pause it if you left the pointer alone.
 
 ## niri and Sway
 
@@ -142,12 +170,12 @@ The experimental niri and Sway mode skips login settings. If you use that mode, 
 
 For niri or Sway, use the four commands [above](#niri-and-sway). On other supported desktops, close private windows and open a blank document. Try these commands in the Opensky bar.
 
-| Type in the bar | What to check |
-| --- | --- |
-| `label Hello` | A temporary label appears on the desktop. |
-| `screenshot` | Paste the captured image into a local image editor. |
-| `type Hello` | The word “Hello” appears in the document when focus returns. |
-| `scroll down` | Point at a scrollable page and check that it moves. |
+| Type in the bar | What to check                                                |
+| --------------- | ------------------------------------------------------------ |
+| `label Hello`   | A temporary label appears on the desktop.                    |
+| `screenshot`    | Paste the captured image into a local image editor.          |
+| `type Hello`    | The word “Hello” appears in the document when focus returns. |
+| `scroll down`   | Point at a scrollable page and check that it moves.          |
 
 If you use display scaling, check that the pointer lands where you expect. **Stop if a click is off target.** On Linux, Opensky can’t reliably detect when you start typing. Press **Stop** or click the bar first.
 

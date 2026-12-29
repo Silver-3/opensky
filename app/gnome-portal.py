@@ -1,9 +1,11 @@
-"""GNOME Wayland screen and input through xdg-desktop-portal.
+"""GNOME or KDE Plasma Wayland screen and input through xdg-desktop-portal.
 
 Opensky starts this helper and talks to it over stdin and stdout. Each line is
 one JSON message. A reply with "bytes" is followed by that many raw bytes.
-GNOME asks the person before a session starts and shows an indicator while it is
-open. Nothing here needs root, a uinput device or a shell extension.
+The desktop asks the person before a session starts and shows an indicator
+while it is open. Nothing here needs root, a uinput device or a shell
+extension. argv[1] names the desktop: "gnome" (default) or "kde". argv[2]
+names the output screen to share when the desktop offers several, if any.
 """
 
 import ctypes
@@ -29,6 +31,9 @@ PATH = "/org/freedesktop/portal/desktop"
 REMOTE = "org.freedesktop.portal.RemoteDesktop"
 CAST = "org.freedesktop.portal.ScreenCast"
 IDLE = "org.gnome.Mutter.IdleMonitor"
+DESKTOP = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in ("gnome", "kde") else "gnome"
+PREFERRED = sys.argv[2] if len(sys.argv) > 2 else ""
+LABEL = "GNOME" if DESKTOP == "gnome" else "KDE"
 KEYBOARD, POINTER = 1, 2
 REQUIRED_DEVICES = KEYBOARD | POINTER
 MONITOR = 1
@@ -49,7 +54,11 @@ CONTROL = {"\n": 0xFF0D, "\t": 0xFF09}
 SHIFT, INSERT = 0xFFE1, 0xFF63
 INPUT_SOURCES = "org.gnome.desktop.input-sources"
 LAYOUT_ERROR = "Unknown keyboard layout"
-NO_PORTAL = "Install xdg-desktop-portal-gnome, then log out and back in."
+NO_PORTAL = (
+    "Install xdg-desktop-portal-gnome, then log out and back in."
+    if DESKTOP == "gnome"
+    else "Install xdg-desktop-portal-kde, then log out and back in."
+)
 V = GLib.Variant
 
 
@@ -111,7 +120,9 @@ def layout_keys(layout, variant=""):
 class Keyboard:
     """GNOME ignores a key that the active layout doesn't have, without an error."""
 
-    def __init__(self):
+    def __init__(self, desktop=DESKTOP, bus=None):
+        self.desktop = desktop
+        self.bus = bus
         # GSettings aborts the helper if the schema or a requested key is missing.
         source = Gio.SettingsSchemaSource.get_default()
         schema = source.lookup(INPUT_SOURCES, True) if source else None
@@ -120,12 +131,55 @@ class Keyboard:
             self.settings = Gio.Settings.new(INPUT_SOURCES)
         self.layouts = {}
 
-    def layout(self, name):
-        if name not in self.layouts:
-            self.layouts[name] = layout_keys(*name.split("+", 1))
-        return self.layouts[name]
+    def layout(self, name, variant=""):
+        if (name, variant) not in self.layouts:
+            self.layouts[(name, variant)] = layout_keys(name, variant)
+        return self.layouts[(name, variant)]
+
+    def kde(self):
+        """The layout KWin holds for this session, as xkb names."""
+        if self.bus is None:
+            raise RuntimeError(LAYOUT_ERROR)
+        try:
+            layouts = self.bus.call_sync(
+                "org.kde.keyboard",
+                "/Layouts",
+                "org.kde.KeyboardLayouts",
+                "getLayoutsList",
+                None,
+                None,
+                0,
+                1000,
+                None,
+            ).unpack()[0]
+            index = self.bus.call_sync(
+                "org.kde.keyboard",
+                "/Layouts",
+                "org.kde.KeyboardLayouts",
+                "getLayout",
+                None,
+                None,
+                0,
+                1000,
+                None,
+            ).unpack()[0]
+        except GLib.Error:
+            raise RuntimeError(LAYOUT_ERROR) from None
+        entry = layouts[index] if isinstance(index, int) and 0 <= index < len(layouts) else None
+        if not entry:
+            raise RuntimeError(LAYOUT_ERROR)
+        # An entry is (name, variant, description); an empty name selects a default.
+        name = entry[0] if entry[0].strip() else "us"
+        if not all(part.strip() for part in name.split("+")):
+            raise RuntimeError(LAYOUT_ERROR)
+        keys = self.layout(name, entry[1])
+        if not keys:
+            raise RuntimeError(LAYOUT_ERROR)
+        return keys
 
     def active(self):
+        if self.desktop == "kde":
+            return self.kde()
         if self.settings is None:
             raise RuntimeError(LAYOUT_ERROR)
         recent = self.settings.get_value("mru-sources").unpack()
@@ -144,7 +198,7 @@ class Keyboard:
         # a paste or a US key position for a shortcut.
         if kind != "xkb" or not all(part.strip() for part in name.split("+")):
             raise RuntimeError(LAYOUT_ERROR)
-        keys = self.layout(name)
+        keys = self.layout(*name.split("+", 1))
         if not keys:
             raise RuntimeError(LAYOUT_ERROR)
         return keys
@@ -215,31 +269,76 @@ class Activity:
 
 
 def can_share(results):
-    """Only remember a choice that supplies both devices and one usable monitor."""
+    """Only remember a choice that supplies both devices and a usable monitor.
+
+    A desktop may offer one stream per screen; any single usable one is enough
+    because the session picks one of them.
+    """
     devices = results.get("devices", 0)
     if not isinstance(devices, int) or devices & REQUIRED_DEVICES != REQUIRED_DEVICES:
         return False
+    for stream in results.get("streams") or ():
+        try:
+            (node, monitor) = stream
+            width, height = monitor["size"]
+            x, y = monitor.get("position", (0, 0))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if (
+            all(type(n) is int for n in (node, x, y, width, height))
+            and width > 0
+            and height > 0
+        ):
+            return True
+    return False
+
+
+def pick_stream(streams, preferred, bus):
+    """KWin offers one stream per screen; choose the one Opensky may control.
+
+    The configured screen wins, then the one KWin holds active, then the one
+    at the layout origin, and lastly the first. GNOME returns the single
+    stream the person picked, so this keeps it untouched.
+    """
+    if len(streams) == 1:
+        return streams[0]
+    named = {props.get("mapping_id", ""): (item, props) for item, props in streams}
+    if preferred and preferred in named:
+        return named[preferred]
     try:
-        ((node, monitor),) = results["streams"]
-        width, height = monitor["size"]
-        x, y = monitor.get("position", (0, 0))
-    except (KeyError, TypeError, ValueError):
-        return False
-    return (
-        all(type(n) is int for n in (node, x, y, width, height))
-        and width > 0
-        and height > 0
-    )
+        active = (
+            bus.call_sync(
+                "org.kde.KWin",
+                "/KWin",
+                "org.kde.KWin",
+                "activeOutputName",
+                None,
+                None,
+                0,
+                1000,
+                None,
+            ).unpack()[0]
+        )
+    except GLib.Error:
+        active = ""
+    if active in named:
+        return named[active]
+    for item in streams:
+        if item[1].get("position") == (0, 0):
+            return item
+    return streams[0]
 
 
 class Desktop:
     def __init__(self, loop, emit):
         self.loop = loop
         self.emit = emit
+        self.desktop = DESKTOP
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.activity = Activity()
-        self.keyboard = Keyboard()
+        self.keyboard = Keyboard(DESKTOP, self.bus)
         self.session = self.stream = self.shown = None
+        self.mapping = ""
         self.cursor = self.point = self.target = self.pending_move = None
         self.observed = self.requested = self.repeats = 0
         self.count = 0
@@ -282,9 +381,15 @@ class Desktop:
                 except Exception as error:
                     fail(describe(error))
             elif code == 1:
-                fail("Screen sharing was declined. Try again and choose Share.")
+                fail(
+                    "Screen sharing was declined. Try again and choose Share."
+                    if self.desktop == "gnome"
+                    else "Your desktop declined the request. Try again and press Allow."
+                )
             else:
-                fail("GNOME closed the sharing request. Try again.")
+                fail(
+                    "%s closed the sharing request. Try again." % LABEL
+                )
 
         subscription = self.bus.signal_subscribe(
             PORTAL,
@@ -377,7 +482,9 @@ class Desktop:
                 (self.session,),
                 {
                     "types": V("u", MONITOR),
-                    "multiple": V("b", False),
+                    # KWin shares one stream per screen only when asked for
+                    # several; GNOME returns the one the person picked.
+                    "multiple": V("b", DESKTOP == "kde"),
                     "cursor_mode": V("u", CURSOR_METADATA),
                 },
                 sources,
@@ -394,8 +501,14 @@ class Desktop:
                 raise RuntimeError(
                     "Turn on “Allow Remote Interaction” and choose a display "
                     "when GNOME asks."
+                    if self.desktop == "gnome"
+                    else "Press Allow in the Remote Control dialog "
+                    "when your desktop asks."
                 )
-            self.node, properties = results["streams"][0]
+            self.node, properties = pick_stream(
+                results["streams"], PREFERRED, self.bus
+            )
+            self.mapping = properties.get("mapping_id", "")
             self.positioned = "position" in properties
             self.origin = properties.get("position", (0, 0))
             self.size = properties["size"]
@@ -420,6 +533,7 @@ class Desktop:
     def monitor(self):
         return {
             "positioned": self.positioned,
+            "mapping": self.mapping,
             "x": self.origin[0],
             "y": self.origin[1],
             "width": self.size[0],
@@ -483,7 +597,9 @@ class Desktop:
             if self.shown:
                 done()
             elif time.monotonic() > deadline:
-                fail("GNOME didn't send a screen image. Try again.")
+                fail(
+                    "%s didn't send a screen image. Try again." % LABEL
+                )
             else:
                 if time.monotonic() > again:
                     again = time.monotonic() + AGAIN
@@ -508,6 +624,9 @@ class Desktop:
         return reply.unpack()[0] / 1000
 
     def poll(self):
+        if self.desktop != "gnome":
+            # No idle monitor exists here; the pointer checks still run.
+            return True
         idle = self.idle()
         self.activity.update(time.monotonic(), idle)
         return True
@@ -591,7 +710,7 @@ class Desktop:
         width, height, stride = shown.width, shown.height, shown.stride
         payload = shown.pixels
         if stride < width * 4 or len(payload) < stride * height:
-            raise RuntimeError("Invalid GNOME screen frame.")
+            raise RuntimeError("Invalid %s screen frame." % LABEL)
         if stride != width * 4 or len(payload) != stride * height:
             payload = b"".join(
                 payload[y * stride : y * stride + width * 4] for y in range(height)
@@ -629,9 +748,10 @@ class Desktop:
         x, y = target
         # GNOME can show the pointer there before it answers the request.
         self.requested = time.monotonic()
-        if self.scaled and exactly:
+        if self.scaled and exactly and self.desktop == "gnome":
             # GNOME 46 divides absolute positions by the monitor scale again.
             # Relative motion stays in logical units, including fractional pixels.
+            # KDE takes absolute positions in logical units, so use them there.
             self.notify(
                 "NotifyPointerMotion",
                 "(oa{sv}dd)",
@@ -668,7 +788,11 @@ class Desktop:
         # Only a successful check can unlock this move for a click. A late
         # frame after failure or a superseded timer cannot do so.
         move = self.pending_move = object()
-        problem = "Paused. GNOME could not confirm the pointer position."
+        problem = (
+            "Paused. GNOME could not confirm the pointer position."
+            if self.desktop == "gnome"
+            else "Paused. The desktop could not confirm the pointer position."
+        )
         if not self.inside(target):
             fail(problem)
             return

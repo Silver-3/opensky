@@ -79,6 +79,12 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
   driver.monitorPixels ??= (rect) => rect;
   stub("../app/native", driver);
   stub("../app/linux", { linux: () => driver });
+  // The real environment may be a desktop that relaunches on X11, which would
+  // stop main.js before it registers the handlers this fixture drives.
+  stub("../app/gnome", {
+    ...require("../app/gnome"),
+    needsX11Relaunch: () => false,
+  });
   stub("../app/controls/platform", {
     platformAccess: () => options.access ?? { close() {} },
   });
@@ -206,7 +212,24 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
           platform: { value: options.platform },
           env: { value: {} },
         })
-      : process,
+      : // The real environment may name a desktop that changes what main.js
+        // decides, such as relaunching on X11 or dropping window capture.
+        // Each test drives its own driver, so hide desktop identity the way
+        // a CI runner without one has it hidden.
+        Object.create(process, {
+          env: {
+            value: Object.fromEntries(
+              Object.entries(process.env).filter(
+                ([name]) =>
+                  ![
+                    "WAYLAND_DISPLAY",
+                    "XDG_CURRENT_DESKTOP",
+                    "HYPRLAND_INSTANCE_SIGNATURE",
+                  ].includes(name),
+              ),
+            ),
+          },
+        }),
   );
   const [command] = ipcMain.listeners("command");
   const submit = (event, input, editor) =>

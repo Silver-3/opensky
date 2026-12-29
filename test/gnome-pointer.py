@@ -101,6 +101,64 @@ class KeyboardTest(unittest.TestCase):
         self.desktop.notify.assert_not_called()
 
 
+class KdeKeyboardTest(unittest.TestCase):
+    """KDE holds its layout in KWin; the helper must read it the same way."""
+
+    def setUp(self):
+        self.bus = Mock()
+        self.keyboard = portal["Keyboard"]("kde", self.bus)
+        self.maps = {("us", ""): {"a": (97, 30)}, ("de", "nodeadkeys"): {"ß": (0xDF, 12)}}
+        layouts = patch.dict(
+            portal["Keyboard"].layout.__globals__,
+            {"layout_keys": lambda name, variant="": self.maps.get((name, variant), {})},
+        )
+        layouts.start()
+        self.addCleanup(layouts.stop)
+
+    def hold(self, entries, index=0):
+        # A D-Bus reply wraps its return value in a tuple; unpack() hands back
+        # that tuple, so a bare .unpack() is not the value.
+        def reply(value):
+            return Mock(unpack=lambda: (value,))
+
+        self.bus.call_sync.side_effect = [reply(entries), reply(index)]
+
+    def test_it_types_with_the_layout_kwin_holds(self):
+        self.hold([("us", "", "English (US)")])
+        self.assertEqual(self.keyboard.active(), {"a": (97, 30)})
+
+    def test_a_variant_reaches_the_key_map(self):
+        self.hold([("de", "nodeadkeys", "German")])
+        self.assertEqual(self.keyboard.active(), {"ß": (0xDF, 12)})
+
+    def test_an_empty_name_selects_the_default_layout(self):
+        self.hold([("", "", "Default")])
+        self.assertEqual(self.keyboard.active(), {"a": (97, 30)})
+
+    def test_a_layout_the_key_map_does_not_have_pauses(self):
+        self.hold([("zz", "", "Unknown")])
+        with self.assertRaisesRegex(RuntimeError, "^Unknown keyboard layout$"):
+            self.keyboard.active()
+
+    def test_an_index_outside_the_list_pauses(self):
+        self.hold([("us", "", "English (US)")], 7)
+        with self.assertRaisesRegex(RuntimeError, "^Unknown keyboard layout$"):
+            self.keyboard.active()
+
+    def test_a_bus_failure_pauses(self):
+        class BusError(Exception):
+            pass
+
+        gio = patch.dict(
+            portal["Keyboard"].kde.__globals__, {"GLib": Mock(Error=BusError)}
+        )
+        gio.start()
+        self.addCleanup(gio.stop)
+        self.bus.call_sync.side_effect = BusError("no")
+        with self.assertRaisesRegex(RuntimeError, "^Unknown keyboard layout$"):
+            self.keyboard.active()
+
+
 class GrantTest(unittest.TestCase):
     def start(self, result, stopped=False, code=0):
         d = portal["Desktop"](Mock(), Mock())
@@ -158,7 +216,6 @@ class GrantTest(unittest.TestCase):
             (1, streams),
             (2, streams),
             (3, []),
-            (3, streams * 2),
             (3, [(7, {})]),
             (3, [(7, {"size": (0, 600)})]),
             (3, [(7, {"size": (800, 600), "position": (0,)})]),
@@ -171,6 +228,23 @@ class GrantTest(unittest.TestCase):
                 fail.assert_called_once()
                 d.play.assert_not_called()
                 d.emit.assert_called_once_with({"event": "incomplete"})
+
+    def test_a_per_screen_choice_is_a_complete_grant(self):
+        # A desktop may offer one stream per screen; any usable one finishes
+        # the grant and can be remembered.
+        streams = [
+            (7, {"size": (800, 600), "position": (0, 0), "mapping_id": "a"}),
+            (8, {"size": (1024, 768), "position": (800, 0), "mapping_id": "b"}),
+        ]
+        # runpy returns a shadow dict; patch the module the code really runs in.
+        with patch.dict(portal["Desktop"].start.__globals__, {"PREFERRED": "b"}):
+            d, done, fail = self.start(
+                dict(devices=3, streams=streams, restore_token="saved")
+            )
+        d.emit.assert_called_once_with({"event": "token", "token": "saved"})
+        d.play.assert_called_once()
+        done.assert_called_once()
+        fail.assert_not_called()
 
     def test_valid_one_time_share_needs_no_restore_token(self):
         result = dict(devices=3, streams=[(7, {"size": (800, 600)})])
@@ -197,6 +271,52 @@ class GrantTest(unittest.TestCase):
         d.play.assert_not_called()
         done.assert_not_called()
         fail.assert_called_once()
+
+
+class PickStreamTest(unittest.TestCase):
+    def screens(self):
+        return [
+            (7, {"size": (1536, 864), "position": (0, 0), "mapping_id": "eDP-1"}),
+            (8, {"size": (1920, 1080), "position": (1536, 0), "mapping_id": "HDMI-A-1"}),
+        ]
+
+    def bus_with(self, active):
+        bus = Mock()
+        bus.call_sync.return_value.unpack.return_value = (active,)
+        return bus
+
+    def test_the_single_stream_gnome_picked_is_kept(self):
+        stream = (7, {"size": (800, 600)})
+        self.assertEqual(portal["pick_stream"]([stream], "eDP-1", Mock()), stream)
+
+    def test_the_configured_screen_wins_without_asking_kwin(self):
+        bus = Mock()
+        got = portal["pick_stream"](self.screens(), "HDMI-A-1", bus)
+        self.assertEqual(got, self.screens()[1])
+        bus.call_sync.assert_not_called()
+
+    def test_the_screen_in_use_is_chosen_when_none_is_configured(self):
+        got = portal["pick_stream"](self.screens(), "", self.bus_with("HDMI-A-1"))
+        self.assertEqual(got, self.screens()[1])
+
+    def test_the_screen_at_the_origin_is_next(self):
+        got = portal["pick_stream"](self.screens(), "", self.bus_with("DP-1"))
+        self.assertEqual(got, self.screens()[0])
+
+    def test_the_first_screen_is_the_last_resort(self):
+        streams = [
+            (7, {"size": (800, 600), "position": (100, 0), "mapping_id": "a"}),
+            (8, {"size": (1024, 768), "position": (900, 0), "mapping_id": "b"}),
+        ]
+        got = portal["pick_stream"](streams, "", self.bus_with("c"))
+        self.assertEqual(got, streams[0])
+
+    def test_an_unreachable_kwin_falls_back_to_the_origin(self):
+        bus = Mock()
+        bus.call_sync.side_effect = OSError("no KWin")
+        with patch.object(portal["GLib"], "Error", OSError):
+            got = portal["pick_stream"](self.screens(), "", bus)
+        self.assertEqual(got, self.screens()[0])
 
 
 class FrameTest(unittest.TestCase):

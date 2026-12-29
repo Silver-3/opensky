@@ -2,7 +2,7 @@
 const { execFile, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
 const { join } = require("node:path");
-const { gnome, isGnomeWayland } = require("./gnome");
+const { gnome, isGnomeWayland, isKdeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
 const { plainKeys } = require("./input-method");
 const { waylandCommands, scrollSteps } = require("./wayland");
@@ -255,11 +255,18 @@ if at and now and at.x >= now.at.x and at.y >= now.at.y
 end`;
 
 function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
-  if (isGnomeWayland(env)) {
-    const driver = gnome();
+  const portalDesktop = isGnomeWayland(env)
+    ? "gnome"
+    : isKdeWayland(env)
+      ? "kde"
+      : null;
+  if (portalDesktop) {
+    const driver = gnome({ desktop: portalDesktop });
     return {
       ...driver,
-      launch: (name) => launch(name, gnomeApps),
+      // A desktop's own apps come first; the portal driver is the same.
+      launch: (name) =>
+        launch(name, portalDesktop === "kde" ? desktopApps(env) : gnomeApps),
       async press(value) {
         const names = normalizeShortcut(value).split("+");
         chord(names.join("+"));
@@ -278,7 +285,9 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
   const unsupported = !hypr && Boolean(env.WAYLAND_DISPLAY);
   function supported() {
     if (unsupported)
-      throw Error("Input requires GNOME, Hyprland or an X11 session.");
+      throw Error(
+        "Input requires GNOME, KDE Plasma, Hyprland or an X11 session.",
+      );
   }
   async function dispatch(expr, ...options) {
     const output = await exec("hyprctl", ["dispatch", expr], ...options);

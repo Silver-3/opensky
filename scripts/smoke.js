@@ -83,10 +83,15 @@ if (process.platform === "linux")
 process.env.OPENSKY_WHISPER_PORT = "8178";
 if (process.platform === "linux") {
   const probe = require("node:path").join(__dirname, "smoke-wayland.js");
+  // The probes fake WAYLAND_DISPLAY, so they need the display platform this
+  // app chose at startup, not the one the faked names would pick.
+  const platform = process.argv.filter((arg) =>
+    arg.startsWith("--ozone-platform="),
+  );
   for (const scenario of ["stale-hyprland", "no-display", "niri"]) {
     const { status, stderr, stdout } = require("node:child_process").spawnSync(
       process.execPath,
-      [probe, dir, scenario],
+      [...platform, probe, dir, scenario],
       { encoding: "utf8", timeout: 8000 },
     );
     assert.equal(status, scenario === "niri" ? 0 : 1, scenario + "\n" + stderr);
