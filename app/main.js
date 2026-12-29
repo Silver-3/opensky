@@ -2086,7 +2086,8 @@ function finish(message, kind = "done") {
     else if (lesson.failed) {
       forgetLesson();
       kind = "reply";
-      message += "\n" + tr("Draft discarded. Use up to eight supported steps.");
+      message +=
+        "\n" + tr("Draft discarded. Use up to twelve supported steps.");
     } else showProgress();
   }
   guard.reset(numbers.active, { keepWarm: true });

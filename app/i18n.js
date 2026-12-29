@@ -19,11 +19,11 @@ const korean = {
     "브라우저 명령을 확인하세요. 한 사이트에서 화면에 보이는 항목 하나만 지정하세요.",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "페이지를 열 수 없습니다. 사이트의 최종 https:// 주소를 확인하세요.",
-  "Learning · {count}/8": "학습 중 · {count}/8",
+  "Learning · {count}/12": "학습 중 · {count}/12",
   "Saved {workflow}": "{workflow} 저장됨",
   "Edit workflow…": "워크플로 편집…",
-  "Draft discarded. Use up to eight supported steps.":
-    "초안을 삭제했습니다. 지원되는 단계만 최대 8개 사용하세요.",
+  "Draft discarded. Use up to twelve supported steps.":
+    "초안을 삭제했습니다. 지원되는 단계만 최대 12개 사용하세요.",
   "Type workflow learning commands in the bar.":
     "워크플로 학습 명령은 입력창에 직접 입력하세요.",
   "Workflow draft discarded.": "워크플로 초안을 삭제했습니다.",
@@ -1135,11 +1135,11 @@ const simplifiedChinese = {
     "请检查浏览器命令。每次只指定一个网站和一个可见的控件。",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "无法打开此页面。请检查网站的最终 https:// 地址。",
-  "Learning · {count}/8": "学习中 · {count}/8",
+  "Learning · {count}/12": "学习中 · {count}/12",
   "Saved {workflow}": "已保存 {workflow}",
   "Edit workflow…": "编辑工作流…",
-  "Draft discarded. Use up to eight supported steps.":
-    "已丢弃草稿。请使用最多八个支持的步骤。",
+  "Draft discarded. Use up to twelve supported steps.":
+    "已丢弃草稿。请使用最多十二个支持的步骤。",
   "Type workflow learning commands in the bar.":
     "请在输入栏中键入工作流学习命令。",
   "Workflow draft discarded.": "已丢弃工作流草稿。",
@@ -2202,11 +2202,11 @@ const traditionalChinese = {
     "請檢查瀏覽器指令。每次只指定一個網站和一個可見的控制項。",
   "Couldn’t open this page. Check the site’s final https:// address.":
     "無法開啟此頁面。請檢查網站的最終 https:// 網址。",
-  "Learning · {count}/8": "學習中 · {count}/8",
+  "Learning · {count}/12": "學習中 · {count}/12",
   "Saved {workflow}": "已儲存 {workflow}",
   "Edit workflow…": "編輯工作流程…",
-  "Draft discarded. Use up to eight supported steps.":
-    "已捨棄草稿。請使用最多八個支援的步驟。",
+  "Draft discarded. Use up to twelve supported steps.":
+    "已捨棄草稿。請使用最多十二個支援的步驟。",
   "Type workflow learning commands in the bar.":
     "請在輸入列中鍵入工作流程學習指令。",
   "Workflow draft discarded.": "已捨棄工作流程草稿。",

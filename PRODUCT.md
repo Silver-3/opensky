@@ -106,7 +106,7 @@ flowchart TD
   P -- "no" --> S["Your words and a picture<br/>of the screen go to your AI"]
   S --> R{"What comes back?"}
   R -- "words" --> Z["The answer appears in the bar"]
-  R -- "up to 8 steps" --> C["Every step is checked<br/>before the first one runs"]
+  R -- "up to 12 steps" --> C["Every step is checked<br/>before the first one runs"]
   C --> Q{"Could this step<br/>cost you something?"}
   Q -- "yes" --> K["Opensky asks you"]
   Q -- "no" --> T
@@ -139,7 +139,7 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 
 With every step, the AI must also say what the step causes: pay, delete, send, move, run, agree or nothing. That can only make Opensky ask more often, never less.
 
-An AI gets one chance to correct a plan that Opensky can’t run, such as one with an app that isn’t on the list, a position outside the screen, a click that names a button but not where it is, a missing effect, too many steps or a close-up that isn’t possible. Opensky discards the entire plan before any action runs and tells the AI what was wrong. After a plan that can run, the AI gets a new chance for a later mistake. Two mistakes in a row end the request. The correction uses the same screen and counts toward the 20 rounds. Stop and the usual target checks still apply. In a live conversation, the AI gets a new picture with the reason, as after every step. Two mistakes in a row end the conversation. If the AI stays silent after a plan that didn’t run, Opensky pauses and never calls it done.
+An AI gets one chance to correct a plan that Opensky can’t run, such as one with an app that isn’t on the list, a position outside the screen, a click that names a button but not where it is, a missing effect, too many steps or a close-up that isn’t possible. Opensky discards the entire plan before any action runs and tells the AI what was wrong. After a plan that can run, the AI gets a new chance for a later mistake. Two mistakes in a row end the request. The correction uses the same screen and counts toward the 30 rounds. Stop and the usual target checks still apply. In a live conversation, the AI gets a new picture with the reason, as after every step. Two mistakes in a row end the conversation. If the AI stays silent after a plan that didn’t run, Opensky pauses and never calls it done.
 
 An AI behind an API key or your own server can also correct a reply that was cut off, is empty or has a broken or unknown call. If a step worked and the AI then sends an empty reply twice, Opensky says that it can’t tell if the task is finished. It never calls that done. An action only runs once the reply says that it’s complete. Google ends it like an ordinary answer, and that counts too. OpenAI streams some models only to accounts it has verified. If it refuses for that reason, Opensky asks for the same answer in one piece. A call that Opensky has seen before and a reply that the AI’s safety filter blocked always end the request.
 
@@ -148,10 +148,10 @@ An AI behind an API key or your own server can also correct a reply that was cut
 | Rule | What must stay true |
 | --- | --- |
 | **RUN-1** | Built-in commands, numbers and workflows are recognized before any AI is asked. They never need one. |
-| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. The AI may then send a corrected group, but not twice in a row. A click needs a picture from after the last change. If a group has a click that comes too early for that, the steps before it run, and the AI looks again before it decides about the rest. If an AI sends several groups at once, only the first one runs. It has to look at the new picture before it sends the others again. |
+| **RUN-2** | An AI can ask for 1 to 12 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. The AI may then send a corrected group, but not twice in a row. A click needs a picture from after the last change. If a group has a click that comes too early for that, the steps before it run, and the AI looks again before it decides about the rest. If an AI sends several groups at once, only the first one runs. It has to look at the new picture before it sends the others again. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
-| **RUN-5** | Opensky pauses after 20 rounds with the AI, so a request can’t go on forever. The bar says that it’s taking a while and offers **Stop** and **Carry on**. **Carry on** tells the AI that part of it may already be done. This pause is never shown as a failure, or as finished. If the AI wants the same clicks or words a sixth time in one request, Opensky stops and says that it can’t tell if the task is finished. Two things can come 12 times in a row: a click on one button, for example to go a year ahead in a calendar, and the same value typed into one cell after another. The private AI takes one step at a time. With that one, Opensky stops when it wants to repeat the last click or text, presses the same key or scrolls the same way for the sixth time in a row, or goes back and forth between the same two steps. |
+| **RUN-5** | Opensky pauses after 30 rounds with the AI, so a request can’t go on forever. The bar says that it’s taking a while and offers **Stop** and **Carry on**. **Carry on** tells the AI that part of it may already be done. This pause is never shown as a failure, or as finished. If the AI wants the same clicks or words a sixth time in one request, Opensky stops and says that it can’t tell if the task is finished. Two things can come 12 times in a row: a click on one button, for example to go a year ahead in a calendar, and the same value typed into one cell after another. The private AI takes one step at a time. With that one, Opensky stops when it wants to repeat the last click or text, presses the same key or scrolls the same way for the sixth time in a row, or goes back and forth between the same two steps. |
 | **RUN-6** | When it isn’t listening, Opensky closes the connection to the AI 90 seconds after your last request. If it drops before that, your last answer stays and nothing is reported. The next request connects again. |
 
 **Code and tests.** [main.js](app/main.js) decides what happens and carries out each step. [commands.js](app/commands.js) recognizes commands and checks every batch. Tests: [core](test/core.test.js), [typed command](test/typed-command.test.js), [chat completions](test/chat-completions.test.js). [check-understanding.js](scripts/check-understanding.js) gives a real AI everyday tasks in stand-in apps.
@@ -1344,7 +1344,7 @@ Things we know about. [The roadmap](ROADMAP.md) says what comes next, and [the o
 | --- | --- |
 | Bar | The small strip where you talk or type to Opensky |
 | Built-in command | A request Opensky understands without an AI |
-| Batch | The 1 to 8 steps an AI sends at once |
+| Batch | The 1 to 12 steps an AI sends at once |
 | Step or action | One thing Opensky does, such as a click |
 | Question, review or approval | The window that asks before something that matters. The code says review |
 | Mark | A label, box or line on your screen. It never clicks |

@@ -254,7 +254,7 @@ test("workflow review stays editable until the user submits or discards", async 
   const { active, get, key, processors, sent, submit, ui } = loadBar();
   const prompt = get("prompt");
   await ui("lesson", { count: 0 });
-  assert.match(prompt.placeholder, /Learning · 0\/8/);
+  assert.match(prompt.placeholder, /Learning · 0\/12/);
   assert.equal(get("stop").hidden, false);
   assert.equal(get("go").hidden, true);
   await submit();
@@ -264,7 +264,7 @@ test("workflow review stays editable until the user submits or discards", async 
   await submit();
   assert.equal(prompt.value, "");
   await ui("lesson", { count: 1 });
-  assert.match(prompt.placeholder, /Learning · 1\/8/);
+  assert.match(prompt.placeholder, /Learning · 1\/12/);
   const draft = 'save workflow travel ["scroll down 600"]';
   await ui("end", { kind: "reply", text: "Review the steps" });
   await ui("lesson", { editor: 2, draft });

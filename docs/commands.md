@@ -96,7 +96,7 @@ review workflow
 
 Check the steps below the bar. You can edit the whole command before you save it. For this example the proposed command is `save workflow find-text ["find on page","type {{text}}"]`. Change `{{text}}` to `{{query}}` if you like. Press Enter to save. An invalid edit stays in the bar for correction. Run it later with `run workflow find-text with train times`.
 
-- The bar counts up to eight steps. Learning supports opening known apps, common navigation shortcuts, scrolling at the pointer, waits, typing and single clicks. Unsupported, interrupted or unverified actions discard the entire draft.
+- The bar counts up to twelve steps. Learning supports opening known apps, common navigation shortcuts, scrolling at the pointer, waits, typing and single clicks. Unsupported, interrupted or unverified actions discard the entire draft.
 - Each typed value and click becomes a separate input, such as `{{text}}`, `{{text2}}` or `{{control}}`. At replay, give the exact visible name of a unique control. You can also edit the draft to use a public label like `click Reports`. Check the names and labels you save.
 - **Stop**, Escape or `cancel workflow` discards the draft. Learning also ends after five idle minutes before review. **One window only** and the limited local mode on niri and Sway don’t support learning.
 - Learning starts with voice off. It uses only the actions Opensky performs. It keeps no personal keystrokes, original typed values, model replies, screen images or click coordinates in the draft. The learning commands and edits stay local. If you ask for an AI task during learning, your request and screen can still go to your chosen provider.

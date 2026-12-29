@@ -261,7 +261,7 @@ test("function_call arguments without any steps get a clean answer", async () =>
     },
   });
   const answer = ws.sent.find((m) => m.item?.type === "function_call_output");
-  assert.match(answer.item.output, /^Nothing ran\. Expected 1–8 actions\./);
+  assert.match(answer.item.output, /^Nothing ran\. Expected 1–12 actions\./);
   assert.deepEqual([errors, acted], [[], []]);
   client.close();
 });

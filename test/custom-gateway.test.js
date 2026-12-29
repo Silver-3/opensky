@@ -264,7 +264,7 @@ test("your own server can correct a plan once on the original screen", async () 
     [[open, { action: "open", effect: "none" }], /Invalid text\. open, type/],
     [[{ ...open, x: 4000 }], /Invalid position\. Give x and y from 0 to 1000/],
     [[{ action: "left_click", effect: "none" }], /only the actions/],
-    [[], /last call\. Do not repeat.*1 to 8/],
+    [[], /last call\. Do not repeat.*1 to 12/],
   ]) {
     const requests = [],
       actions = [],

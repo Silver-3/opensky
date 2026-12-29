@@ -881,7 +881,7 @@ test("a later oversized call preserves the first successful shortcut", async () 
   await bot.ask("Go down and mark the icon");
   await bot.receive(desktopCall(1, down));
   await bot.receive(
-    desktopCall(2, ...Array(8).fill(down), {
+    desktopCall(2, ...Array(12).fill(down), {
       action: "press",
       effect: "none",
       text: "win",
@@ -1364,7 +1364,7 @@ test("ChatGPT can add a missing effect, and nothing runs before that", async () 
 test("ChatGPT can correct an oversized batch before any actions run", async () => {
   const { bot, events } = client();
   await bot.ask("play");
-  const moves = Array.from({ length: 8 }, () => ({
+  const moves = Array.from({ length: 12 }, () => ({
     action: "press",
     text: "down",
     effect: "none",
@@ -1385,7 +1385,7 @@ test("ChatGPT can correct an oversized batch before any actions run", async () =
   assert.equal(result.success, false);
   assert.match(
     result.contentItems[0].text,
-    /at most 8 actions including waits/,
+    /at most 12 actions including waits/,
   );
   await bot.receive({
     ...tool,
@@ -1394,7 +1394,7 @@ test("ChatGPT can correct an oversized batch before any actions run", async () =
   });
   assert.deepEqual(events, ["frame", moves, "frame"]);
   await bot.receive({ ...oversized, id: 3 });
-  await assert.rejects(bot.receive({ ...oversized, id: 4 }), /Expected 1–8/);
+  await assert.rejects(bot.receive({ ...oversized, id: 4 }), /Expected 1–12/);
   assert.deepEqual(events, ["frame", moves, "frame"]);
 });
 test("ChatGPT gets a new correction after every plan that can run", async () => {
@@ -1456,18 +1456,18 @@ test("ChatGPT routes numbered Whisper commands locally", async () => {
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
 
-test("ChatGPT pauses after 20 rounds instead of calling it a failure", async () => {
+test("ChatGPT pauses after 30 rounds instead of calling it a failure", async () => {
   const { bot, events } = client();
   await bot.ask("play the game");
-  for (let id = 1; id <= 21; id++) {
+  for (let id = 1; id <= 31; id++) {
     const steps = [{ action: "click", effect: "none", x: id, y: 5 }];
     const work = bot.receive({
       ...tool,
       id,
       params: { ...tool.params, arguments: { steps } },
     });
-    if (id <= 20) await work;
+    if (id <= 30) await work;
     else await assert.rejects(work, { message: longPause });
   }
-  assert.equal(events.filter(Array.isArray).length, 20);
+  assert.equal(events.filter(Array.isArray).length, 30);
 });

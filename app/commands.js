@@ -310,10 +310,10 @@ const actions = [
 ];
 const { effects } = require("./controls/cost");
 const number = { type: "number", minimum: 0, maximum: 1000 };
-const maxSteps = 8;
+const maxSteps = 12;
 // An AI that never finishes would click and cost money forever. Each request
 // gets this many rounds. Then the person decides if it should go on.
-const maxRounds = 20;
+const maxRounds = 30;
 const longPause =
   "Paused · This is taking a while. Check the screen, then carry on if it’s going well.";
 const tool = {

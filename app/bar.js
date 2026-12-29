@@ -105,7 +105,7 @@ function refresh() {
   input.placeholder = lesson
     ? lesson.editor
       ? tr("Edit workflow…")
-      : tr("Learning · {count}/8", { count: lesson.count })
+      : tr("Learning · {count}/12", { count: lesson.count })
     : hasReply
       ? tr("Ask a follow-up…")
       : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
