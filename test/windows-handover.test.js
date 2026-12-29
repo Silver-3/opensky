@@ -2145,6 +2145,113 @@ test("Stop while Opensky looks for a late result ends the request", async (t) =>
   assert(!ends(desk).includes("notice"), String(ends(desk)));
 });
 
+// PRODUCT.md ACT-16: the person chose for Opensky to keep trying on its
+// own instead of pausing to ask. A model request whose click can't be
+// confirmed gets the AI more turns with a fresh picture, capped, before
+// the question comes back.
+async function unconfirmedDesk(t) {
+  const desk = working(t);
+  const client = desk.api.localVoice();
+  client.server = async () => "unused";
+  desk.frame = "data:image/jpeg;base64,YWJj";
+  desk.picture = () => desk.frame;
+  const asks = [];
+  const turns = [];
+  const ask = client.ask.bind(client);
+  client.ask = (text, audio, pending) => {
+    asks.push(text);
+    const turn = ask(text, audio, pending);
+    turns.push(turn);
+    return turn;
+  };
+  return { desk, client, asks, turns };
+}
+// Let the turns run until `count` asks happened, then await them. The
+// pointer's own rest between move and click waits on the real clock, so
+// this polls in real time rather than only flushing microtasks.
+async function turnsSettled(turns, count) {
+  const deadline = Date.now() + 10000;
+  while (turns.length < count && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  assert.equal(turns.length, count);
+  await Promise.all(turns);
+  // The closing of the last turn — its answer, the late look and finish —
+  // runs after the turn's promise settles, so give it real rounds to land.
+  for (let i = 0; i < 10; i++)
+    await new Promise((resolve) => setTimeout(resolve, 2));
+}
+const clickedStep =
+  '{"steps":[{"action":"click","x":500,"y":500,"effect":"none"}]}';
+
+test("an unconfirmed click gets the AI another turn before Opensky asks", async (t) => {
+  const { desk, client, asks, turns } = await unconfirmedDesk(t);
+  // The first turn clicks once and answers although nothing changed. The
+  // carry turn sees the same screen and answers again.
+  const script = ['{"kind":"do"}', clickedStep, '{"answer":"Done"}'];
+  script.push('{"kind":"do"}', '{"answer":"Done"}');
+  let call = 0;
+  client.complete = async () => script[call++];
+  await desk.api.command("Click the send button");
+  await turnsSettled(turns, 2);
+  assert.equal(asks.length, 2);
+  assert.match(asks[1], /^Carry on with this request\./);
+  assert.ok(asks[1].includes("Click the send button"));
+  // No question: the request carried on and finished clean.
+  assert.deepEqual(ends(desk), ["reply"]);
+  assert.equal(desk.ended.at(-1).text, "Done");
+  assert.deepEqual(desk.sent, [["click"]]);
+});
+
+test("when the automatic turns run out, Opensky asks instead", async (t) => {
+  const { desk, client, asks, turns } = await unconfirmedDesk(t);
+  // Every turn clicks the same unchanged place and answers Done.
+  const script = [];
+  for (let turn = 0; turn < 4; turn++)
+    script.push('{"kind":"do"}', clickedStep, '{"answer":"Done"}');
+  let call = 0;
+  client.complete = async () => script[call++];
+  await desk.api.command("Click the send button");
+  await turnsSettled(turns, 4);
+  // The request plus three automatic turns, then the question.
+  assert.equal(asks.length, 4);
+  for (const ask of asks.slice(1))
+    assert.match(ask, /^Carry on with this request\./);
+  assert.deepEqual(ends(desk), ["notice"]);
+  assert.equal(desk.ended[0].id, "unsure");
+  assert.equal(desk.ended[0].right.act, "carry");
+  assert.deepEqual(desk.sent, [["click"], ["click"], ["click"], ["click"]]);
+});
+
+test("Stop ends the request while Opensky carries on by itself", async (t) => {
+  const { desk, client, asks, turns } = await unconfirmedDesk(t);
+  const hanging = Promise.withResolvers();
+  const script = ['{"kind":"do"}', clickedStep, '{"answer":"Done"}'];
+  let call = 0;
+  client.complete = async () =>
+    call++ < script.length ? script[call - 1] : hanging.promise;
+  await desk.api.command("Click the send button");
+  // Wait for the carry turn to start, without awaiting it: it cannot
+  // finish before Stop interrupts it.
+  const deadline = Date.now() + 10000;
+  while (turns.length < 2 && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  assert.equal(turns.length, 2);
+  // The carry turn started and is waiting for its reply.
+  assert.equal(asks.length, 2);
+  assert.match(asks[1], /^Carry on with this request\./);
+  assert.deepEqual(desk.sent, [["click"]]);
+  desk.api.stop();
+  hanging.resolve('{"answer":"Done"}');
+  await turns[1];
+  for (let i = 0; i < 10; i++)
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  // Stop beat the carry turn: no further turn, no further input, and the
+  // request ended silently, as a Stop always does.
+  assert.equal(asks.length, 2);
+  assert.deepEqual(desk.sent, [["click"]]);
+  assert.deepEqual(ends(desk), []);
+});
+
 test("held back text is explained as a pause, not as a click", async (t) => {
   const desk = working(t);
   desk.onClick = () => {

@@ -2024,19 +2024,52 @@ function listeningTip() {
 // Ran without the AI.
 const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
+// How many extra turns the AI gets on its own after a result Opensky
+// couldn't confirm, before the request pauses and asks. The person chose
+// for Opensky to keep trying instead of pausing; Stop always ends it.
+// PRODUCT.md ACT-16.
+const maxAutoCarries = 3;
+const carryOn = (text) =>
+  "Carry on with this request. Part of it may already be done, so look at the screen first: " +
+  text;
+// The words for the next turn when the last result can't be confirmed.
+// Undefined means the request stays as it is: a changed target, an
+// inspection already asked for, local words, or the turns are used up.
+function carryTurn() {
+  const text = request?.text;
+  if (
+    typeof text !== "string" ||
+    guard.lost ||
+    request.inspect ||
+    (request.carries ?? 0) >= maxAutoCarries ||
+    browserCommand(text) ||
+    desktopCommand(text) ||
+    shortcuts.match(text, config.language)
+  )
+    return undefined;
+  request.carries = (request.carries ?? 0) + 1;
+  return carryOn(text);
+}
 function finish(message, kind = "done") {
   clearThinkingBar();
   const here =
     lesson || request === null || (!request && voice) || ranHere(request);
+  let carry;
   if (guard.doubtful || (here && guard.unverified)) {
-    kind = "notice";
-    // It held the rest back, because the keys would have gone somewhere else.
-    if (here) request = null;
-    else if (request) request.inspect = true;
-    message =
-      guard.lost && !here
-        ? paused(tr("Paused · The target changed. Ask again."))
-        : unsure(tr, guard.reason, !here);
+    // Opensky never sends the input again itself. The AI gets one more
+    // turn with a fresh picture, so it can see whether the result arrived
+    // late and decide what, if anything, to do next.
+    if (!here) carry = carryTurn();
+    if (!carry) {
+      kind = "notice";
+      // It held the rest back, because the keys would have gone somewhere else.
+      if (here) request = null;
+      else if (request) request.inspect = true;
+      message =
+        guard.lost && !here
+          ? paused(tr("Paused · The target changed. Ask again."))
+          : unsure(tr, guard.reason, !here);
+    }
   } else if (guard.unverifiedLaunch) {
     kind = "note";
     message = tr("Did that work?");
@@ -2065,6 +2098,12 @@ function finish(message, kind = "done") {
   placed = undefined;
   busy = waiting = false;
   if (holding === "interrupted") holding = "clicked";
+  if (carry) {
+    // Nothing to show and nothing to release: the bubble keeps working
+    // while run() takes the busy state straight back. Stop and new words
+    // end the request as they always do.
+    return run(carry);
+  }
   end(kind, message);
   ui("busy", false);
   if (!voice) {
@@ -4109,13 +4148,7 @@ ipcMain.on("next", (event, act, updateRequest) => {
     number !== undefined ||
     shortcuts.match(text, config.language) ||
     isWorkflow(text);
-  return run(
-    act === "retry" || local
-      ? text
-      : "Carry on with this request. Part of it may already be done, so look at the screen first: " +
-          text,
-    number,
-  );
+  return run(act === "retry" || local ? text : carryOn(text), number);
 });
 async function run(input, command) {
   if (desktopCommand(input))

@@ -1200,7 +1200,12 @@ test("Look again can inspect a model result but cannot execute more desktop acti
     }
     async ask(text) {
       inputs.push(text);
-      if (inputs.length === 1) return;
+      // The request and its automatic turns answer nothing visible, so
+      // each one leaves the result unconfirmed. PRODUCT.md ACT-16 gives
+      // the AI up to three more turns of its own before Opensky asks.
+      if (inputs.length === 1 || text.startsWith("Carry on")) return;
+      // Look again is a read-only turn: it may describe the result, but no
+      // further desktop action can run.
       await assert.rejects(
         this.callbacks.act([{ action: "scroll", dy: 40 }]),
         /only checks/,
@@ -1213,12 +1218,22 @@ test("Look again can inspect a model result but cannot execute more desktop acti
   const submit = loadCommand(t, Client, { scroll: assert.fail });
   t.after(submit.stop);
   await submit({}, "Read a document");
+  // Let each uncertain finish's turn reach the AI before the next one.
+  const reached = async (count) => {
+    for (let i = 0; i < 100 && inputs.length < count; i++) await tick();
+    assert.equal(inputs.length, count);
+  };
+  for (let i = 0; i < 3; i++) {
+    submit.bar.uncertain();
+    await reached(i + 2);
+  }
+  // The turns are used up, so now Opensky asks — and Look again inspects.
   submit.bar.uncertain();
   assert.equal(submit.last().notice.right.act, "carry");
   await submit.next("carry");
   assert.equal(blocked, true);
-  assert.equal(inputs.length, 2);
-  assert.match(inputs[1], /without taking any action/);
+  assert.equal(inputs.length, 5);
+  assert.match(inputs[4], /without taking any action/);
 });
 
 test("words spoken after Look again are a new request, with its actions and local commands", async (t) => {

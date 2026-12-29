@@ -31,7 +31,7 @@ If a request conflicts with a rule in DESIGN.md, name the rule and ask. Prefer a
 
 ## Code review rules
 
-- **Desktop control.** Validate the entire batch before the first action. Recheck cancellation, focus and target after waits and just before input. Stop, takeover or an ambiguous target must prevent further input. No automatic retries of clicks or typing.
+- **Desktop control.** Validate the entire batch before the first action. Recheck cancellation, focus and target after waits and just before input. Stop, takeover or an ambiguous target must prevent further input. No automatic retries of clicks or typing. (One exception the fork owner chose, in PRODUCT.md ACT-16: after a result Opensky can’t confirm, the AI may get up to three more turns with a fresh picture to decide again. Opensky itself never re-sends input, and Stop always ends it.)
 - **Consent.** Preserve approval defaults and mandatory reviews. No timer, model response or synthetic event can approve an action. Keep built-in commands local. Never send model or screen text to a shell.
 - **Isolation.** Keep sandboxing and context isolation enabled. Use narrow, direction-specific IPC channels. Keep approval separate from the bar. Keep secrets in the main process and out of child environments, errors and logs.
 - **Data.** Document any new destination, permission, stored value or dependency. Test rejection and cleanup as well as success. Never silently switch providers or send local data to a cloud fallback.
