@@ -170,7 +170,16 @@ test("model shortcuts are checked before any step in the batch runs", () => {
       /Unsupported shortcut/,
       text,
     );
-  for (const text of ["primary+[", "Ctrl + Shift + T", "meta+]", "escape"]) {
+  // Meta alone is the launcher key on KDE and the start menu on Windows.
+  for (const text of [
+    "primary+[",
+    "Ctrl + Shift + T",
+    "meta+]",
+    "escape",
+    "meta",
+    "win",
+    "super",
+  ]) {
     validate([{ action: "press", text }]);
     chord(text);
   }

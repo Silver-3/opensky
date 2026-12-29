@@ -790,7 +790,7 @@ test("ChatGPT gets the launch and shortcut limits before the first call", async 
 
 for (const [bad, hint] of [
   [{ action: "open", effect: "none", text: "Firefox" }, /listed app/i],
-  [{ action: "press", effect: "none", text: "Win" }, /modifiers/i],
+  [{ action: "press", effect: "none", text: "shift" }, /modifiers/i],
 ]) {
   test(`ChatGPT can replace a rejected first ${bad.action} batch before input`, async () => {
     const { bot, events } = client();
@@ -814,7 +814,9 @@ for (const [bad, hint] of [
 
 test("a wrong app or shortcut can be corrected, but not twice in a row", async () => {
   const app = { action: "open", effect: "none", text: "Firefox" };
-  const key = { action: "press", effect: "none", text: "meta" };
+  // Bare meta is valid: Super opens the app launcher on KDE and the start
+  // menu on Windows. Other modifiers alone still do nothing anywhere.
+  const key = { action: "press", effect: "none", text: "shift" };
   const click = { action: "click", effect: "none", x: 110, y: 450 };
   for (const usable of [[], [click]]) {
     const { bot, events } = client();

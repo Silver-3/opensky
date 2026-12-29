@@ -78,6 +78,9 @@ function chord(value) {
     .split("+")
     .map((s) => s.trim());
   const key = parts.pop();
+  // Super alone opens the app launcher on KDE and the start menu on Windows,
+  // so sending it by itself is meaningful. No other modifier is.
+  if (parts.length === 0 && key === "meta") return { mods: [], key: "super" };
   if (
     parts.length > 4 ||
     parts.some((k) => !Object.hasOwn(modifiers, k)) ||
@@ -128,6 +131,7 @@ const apps = {
     ["chromium"],
     flatpak("org.chromium.Chromium"),
   ],
+  brave: [["brave"], ["brave-browser"], flatpak("com.brave.Browser")],
   music: [["spotify"], flatpak("com.spotify.Client")],
   spotify: [["spotify"], flatpak("com.spotify.Client")],
   slack: [["slack"], flatpak("com.slack.Slack")],
@@ -529,6 +533,11 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
         if (expected && target(await hyprWindow(signal)) !== expected)
           throw Error("Paused · The target changed. Ask again.");
         signal?.throwIfAborted();
+        // A lone Super has no key to attach to; tap the modifier itself.
+        if (mods.length === 0 && key === "super") {
+          await exec("wtype", ["-M", "logo", "-m", "logo"], undefined, signal);
+          return;
+        }
         const wtypeMods = mods.map((m) => (m === "super" ? "logo" : m));
         await exec("wtype", [
           ...wtypeMods.flatMap((m) => ["-M", m]),

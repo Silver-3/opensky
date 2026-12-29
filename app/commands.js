@@ -28,6 +28,11 @@ const appNames = [...Object.keys(programs), ...folders];
 if (process.platform === "win32")
   for (const name of windowsApps)
     if (!appNames.includes(name)) appNames.push(name);
+if (process.platform === "linux")
+  // launch() resolves the binary from the desktop's app table; the name only
+  // has to be listed here for open to accept it.
+  for (const name of ["brave"])
+    if (!appNames.includes(name)) appNames.push(name);
 // Names models often use for the same programs.
 const aliases = {
   safari: "browser",
@@ -60,11 +65,13 @@ function appName(text) {
 const openHint =
   "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app. For a website, open browser, press primary+l, type its address and press enter.";
 const shortcutHint =
-  "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
+  "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone, except meta: Super opens the app launcher on KDE and the start menu on Windows, and typing after it searches there.";
 
-// Every desktop driver accepts these chords.
+// Every desktop driver accepts these chords. A modifier alone does nothing
+// anywhere, except meta: Super opens the app launcher on KDE and the start
+// menu on Windows, so sending it is meaningful.
 const chordPattern =
-  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
+  "(?:(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)|meta)";
 const chordOnly = new RegExp("^" + chordPattern + "$", "i");
 // Models and people spell the same keys many ways. Map every alias onto a
 // canonical chord the drivers and chordPattern already accept.
