@@ -348,7 +348,7 @@ const tool = {
               minimum: -3000,
               maximum: 3000,
               description:
-                "Scroll by an integer from -3000 to 3000. Positive scrolls down. In a small list, use less than its height so nothing is skipped.",
+                "Scroll by an integer from -3000 to 3000. Positive scrolls down. Tiny amounts barely move a long page; scroll it by 1000 or more in one step. In a small list, use less than its height so nothing is skipped.",
             },
             seconds: {
               type: "number",
