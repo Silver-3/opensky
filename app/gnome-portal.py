@@ -39,6 +39,11 @@ REQUIRED_DEVICES = KEYBOARD | POINTER
 MONITOR = 1
 CURSOR_METADATA = 4
 POINTER_TIMEOUT = 0.35
+# How long to wait for the desktop to confirm a move. A busy desktop, such
+# as KDE's portal, can take longer than the freshness window above to send
+# the new cursor reading. The check runs every 8 ms, so a desktop that
+# answers quickly still finishes at once; this only delays the pause.
+CONFIRM_TIMEOUT = 1.2
 # How long GNOME may say nothing after a move before Opensky asks.
 QUIET = 0.12
 # How long to wait for the first picture before asking for it again.
@@ -788,10 +793,12 @@ class Desktop:
         # Only a successful check can unlock this move for a click. A late
         # frame after failure or a superseded timer cannot do so.
         move = self.pending_move = object()
+        # These follow the "Paused · " convention: main.js shows them as a
+        # pause with Carry on, and may give the AI another turn (ACT-16).
         problem = (
-            "Paused. GNOME could not confirm the pointer position."
+            "Paused · GNOME could not confirm the pointer position"
             if self.desktop == "gnome"
-            else "Paused. The desktop could not confirm the pointer position."
+            else "Paused · The desktop could not confirm the pointer position"
         )
         if not self.inside(target):
             fail(problem)
@@ -821,7 +828,7 @@ class Desktop:
             if self.pending_move is not move:
                 fail(problem)
                 return False
-            deadline = self.requested + POINTER_TIMEOUT
+            deadline = self.requested + CONFIRM_TIMEOUT
             if moved and self.observed <= deadline and self.confirmed(target):
                 self.pending_move = None
                 done()
@@ -854,7 +861,8 @@ class Desktop:
     def click(self, message):
         target = (message["x"], message["y"])
         if self.pending_move is not None or not self.confirmed(target):
-            raise RuntimeError("Paused. The pointer moved off target.")
+            # The same words as input-guard.js, so one translation covers both.
+            raise RuntimeError("Paused · The pointer moved off target")
         button = BUTTONS[message["button"]]
         for _ in range(message["count"]):
             for state in (1, 0):

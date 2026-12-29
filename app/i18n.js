@@ -680,6 +680,15 @@ const korean = {
   "Pause when I move the mouse": "마우스를 움직이면 일시 정지",
   Easily: "민감하게",
   Less: "둔감하게",
+  "If a result can’t be confirmed": "결과를 확인할 수 없으면",
+  "Ask me right away": "바로 물어보기",
+  "Pause at the first result Opensky can’t confirm":
+    "Opensky가 확인할 수 없는 첫 번째 결과에서 일시 정지",
+  "Let the AI check 3 times": "AI가 3번 확인하기",
+  "It sees a new picture each time and decides":
+    "매번 새 화면을 보고 판단합니다",
+  "Let the AI check 5 times": "AI가 5번 확인하기",
+  "Let the AI check 10 times": "AI가 10번 확인하기",
   "Slower mouse": "느린 마우스",
   "So you can follow along": "움직임을 따라 볼 수 있게",
   "Share button names": "버튼 이름 공유",
@@ -849,6 +858,10 @@ const korean = {
   "Paused · You took control": "일시 정지 · 직접 조작하셨습니다.",
   "Paused · The pointer moved off target":
     "일시 정지 · 마우스 포인터가 대상에서 벗어났습니다.",
+  "Paused · GNOME could not confirm the pointer position":
+    "일시 정지 · GNOME에서 마우스 포인터 위치를 확인할 수 없습니다.",
+  "Paused · The desktop could not confirm the pointer position":
+    "일시 정지 · 데스크톱에서 마우스 포인터 위치를 확인할 수 없습니다.",
   "Paused · Click the window you want to use, then try again.":
     "일시 정지 · 사용할 창을 클릭한 후 다시 시도하세요.",
   "Paused · Another action is pending.":
@@ -1730,6 +1743,14 @@ const simplifiedChinese = {
   "Pause when I move the mouse": "移动鼠标时暂停",
   Easily: "灵敏",
   Less: "迟缓",
+  "If a result can’t be confirmed": "无法确认结果时",
+  "Ask me right away": "立即问我",
+  "Pause at the first result Opensky can’t confirm":
+    "Opensky 无法确认第一个结果时就暂停",
+  "Let the AI check 3 times": "让 AI 检查 3 次",
+  "It sees a new picture each time and decides": "每次都会查看新画面再决定",
+  "Let the AI check 5 times": "让 AI 检查 5 次",
+  "Let the AI check 10 times": "让 AI 检查 10 次",
   "Slower mouse": "放慢鼠标",
   "So you can follow along": "方便你看清操作",
   "Share button names": "共享按钮名称",
@@ -2102,6 +2123,10 @@ const simplifiedChinese = {
   "Ollama cloud models are disabled in local mode.":
     "本地模式下不能使用 Ollama 云端模型。",
   "Paused · The pointer moved off target": "已暂停 · 鼠标指针离开了目标。",
+  "Paused · GNOME could not confirm the pointer position":
+    "已暂停 · GNOME 无法确认鼠标指针位置。",
+  "Paused · The desktop could not confirm the pointer position":
+    "已暂停 · 桌面无法确认鼠标指针位置。",
   "Paused · Click the window you want to use, then try again.":
     "已暂停 · 请点击要操作的窗口，然后重试。",
   "Paused · Another action is pending.": "已暂停 · 另一个操作尚未完成。",
@@ -2798,6 +2823,14 @@ const traditionalChinese = {
   "Pause when I move the mouse": "移動滑鼠時暫停",
   Easily: "靈敏",
   Less: "較不靈敏",
+  "If a result can’t be confirmed": "無法確認結果時",
+  "Ask me right away": "立即問我",
+  "Pause at the first result Opensky can’t confirm":
+    "Opensky 無法確認第一個結果時就暫停",
+  "Let the AI check 3 times": "讓 AI 檢查 3 次",
+  "It sees a new picture each time and decides": "每次都會查看新畫面再決定",
+  "Let the AI check 5 times": "讓 AI 檢查 5 次",
+  "Let the AI check 10 times": "讓 AI 檢查 10 次",
   "Slower mouse": "放慢滑鼠",
   "So you can follow along": "方便你看清操作",
   "Share button names": "分享按鈕名稱",
@@ -3170,6 +3203,10 @@ const traditionalChinese = {
   "Ollama cloud models are disabled in local mode.":
     "本機模式下無法使用 Ollama 雲端模型。",
   "Paused · The pointer moved off target": "已暫停 · 滑鼠指標離開了目標。",
+  "Paused · GNOME could not confirm the pointer position":
+    "已暫停 · GNOME 無法確認滑鼠指標位置。",
+  "Paused · The desktop could not confirm the pointer position":
+    "已暫停 · 桌面無法確認滑鼠指標位置。",
   "Paused · Click the window you want to use, then try again.":
     "已暫停 · 請按一下要操作的視窗，然後重試。",
   "Paused · Another action is pending.": "已暫停 · 另一個操作尚未完成。",

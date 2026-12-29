@@ -624,7 +624,8 @@ class InitialPointerTest(PointerCase):
         self.frame(None, 1.9)
         check = self.move()
         self.frame(None, 2.1)
-        self.time = 2.4
+        # Past CONFIRM_TIMEOUT, however long the wait for an answer is.
+        self.time = 3.3
         self.assertFalse(check())
         self.fail.assert_called_once()
         self.done.assert_not_called()
@@ -726,13 +727,36 @@ class PointerTest(PointerCase):
 
     def test_no_metadata(self):
         self.sample(None, 2.1)
-        self.time = 2.4
+        # Past CONFIRM_TIMEOUT, however long the wait for an answer is.
+        self.time = 3.3
         self.assertFalse(self.check())
         self.fail.assert_called_once()
         self.done.assert_not_called()
         with self.assertRaises(RuntimeError):
             self.desktop.click(self.request)
         self.desktop.notify.assert_not_called()
+
+    def test_a_desktop_that_answers_late_still_confirms(self):
+        # KDE's portal can take longer than the old 0.35 s window to send
+        # the new cursor reading. Waiting longer only delays the pause: an
+        # answer still ends the wait at once, and the fresh reading
+        # authorizes the click.
+        self.sample(320, 2.6)
+        self.assertFalse(self.check())
+        self.done.assert_called_once()
+        self.fail.assert_not_called()
+        self.desktop.click(self.request)
+        self.assertEqual(self.desktop.notify.call_count, 2)
+
+    def test_giving_up_uses_the_pause_convention(self):
+        # main.js shows a "Paused · " message as a pause with Carry on, and
+        # may give the AI another turn with a fresh picture. ACT-16.
+        self.time = 3.3
+        self.assertFalse(self.check())
+        self.fail.assert_called_once_with(
+            "Paused · GNOME could not confirm the pointer position"
+        )
+        self.done.assert_not_called()
 
     def test_moved_after_confirmation(self):
         self.sample(320, 2.1)
@@ -751,10 +775,11 @@ class PointerTest(PointerCase):
         self.desktop.notify.assert_not_called()
 
     def test_timeout_cannot_be_reversed_by_a_late_matching_frame(self):
-        self.time = 2.4
+        # Past CONFIRM_TIMEOUT, however long the wait for an answer is.
+        self.time = 3.3
         self.assertFalse(self.check())
         self.fail.assert_called_once()
-        self.sample(320, 2.4)
+        self.sample(320, 3.4)
         with self.assertRaises(RuntimeError):
             self.desktop.click(self.request)
         self.desktop.notify.assert_not_called()
@@ -902,7 +927,8 @@ class ScaledPointerTest(PointerCase):
                 self.time = 2
                 self.frame(point, received)
                 check = self.move()
-                self.time = 2.4
+                # Past CONFIRM_TIMEOUT, however long the wait is.
+                self.time = 3.3
                 self.assertFalse(check())
                 self.fail.assert_called_once()
                 self.fail.reset_mock()
@@ -967,7 +993,8 @@ class ScaledPointerTest(PointerCase):
         self.frame((1442, 901), 1.9)
         check = self.move()
         self.frame((710, 460), 2.1)
-        self.time = 2.4
+        # Past CONFIRM_TIMEOUT, however long the wait for an answer is.
+        self.time = 3.3
         self.assertFalse(check())
         self.fail.assert_called_once()
         with self.assertRaises(RuntimeError):

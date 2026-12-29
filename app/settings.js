@@ -633,6 +633,36 @@ const pages = {
             attempt((mode) => set("pointerMode", mode)),
           ),
         ),
+      // A slow desktop can leave a result unconfirmed. ACT-16 lets the AI
+      // decide again with a fresh picture; the person chooses how many of
+      // those turns there are before Opensky asks.
+      h(".lab", null, tr("If a result can’t be confirmed")),
+      choices(
+        tr("If a result can’t be confirmed"),
+        [
+          {
+            value: 0,
+            title: tr("Ask me right away"),
+            detail: tr("Pause at the first result Opensky can’t confirm"),
+          },
+          {
+            value: 3,
+            title: tr("Let the AI check 3 times"),
+            detail: tr("It sees a new picture each time and decides"),
+            badge: tr("Suggested"),
+          },
+          {
+            value: 5,
+            title: tr("Let the AI check 5 times"),
+          },
+          {
+            value: 10,
+            title: tr("Let the AI check 10 times"),
+          },
+        ],
+        prefs.retries,
+        attempt((times) => set("retries", times)),
+      ),
       (prefs.windowSupported || prefs.oneWindow) &&
         toggles(
           tr("One window only"),

@@ -371,6 +371,12 @@ const paused = (message) => ({
   left: { label: tr("Stop"), act: "dismiss" },
   right: { label: tr("Carry on"), act: "carry" },
 });
+// What the desktop says when it couldn't confirm where the pointer went.
+// The portal driver in gnome-portal.py throws these as written.
+const unconfirmedPointer = new Set([
+  "Paused · GNOME could not confirm the pointer position",
+  "Paused · The desktop could not confirm the pointer position",
+]);
 function problem(message) {
   const original = originals.get(message) || message;
   if (original === lostWindow || original === unsupported) {
@@ -407,6 +413,14 @@ function problem(message) {
         : tr(message),
       right: { label: tr("OK"), act: "dismiss" },
     });
+  // The desktop couldn't confirm where the pointer ended up, so the result
+  // is unknown. PRODUCT.md ACT-16: within the limit the person chose, the AI
+  // decides again with a fresh picture. Opensky never sends the input again
+  // itself, and local commands, workflows and numbers stay local.
+  if (unconfirmedPointer.has(original) && request && !ranHere(request)) {
+    const carry = carryTurn();
+    if (carry) return run(carry);
+  }
   if (original.startsWith("Paused · ") || original === "Cancelled")
     return end("notice", paused(tr(message)));
   end(
@@ -959,6 +973,7 @@ function settings() {
     languages: languageCatalog(),
     preferences: config.preferences || "",
     slow: !!config.slow,
+    retries: autoCarries(),
     reviewMode: reviewMode(),
     shareControls: namesShared(),
     // Only these desktops can name their buttons, and not every AI gets them.
@@ -2025,10 +2040,11 @@ function listeningTip() {
 const ranHere = (request) =>
   !!request && (request.number !== undefined || isWorkflow(request.text));
 // How many extra turns the AI gets on its own after a result Opensky
-// couldn't confirm, before the request pauses and asks. The person chose
-// for Opensky to keep trying instead of pausing; Stop always ends it.
-// PRODUCT.md ACT-16.
-const maxAutoCarries = 3;
+// couldn't confirm, before the request pauses and asks. The person chooses
+// in Settings how long Opensky checks instead of pausing; Stop always ends
+// it. PRODUCT.md ACT-16.
+const autoCarries = () =>
+  Number.isInteger(config.retries) ? config.retries : 3;
 const carryOn = (text) =>
   "Carry on with this request. Part of it may already be done, so look at the screen first: " +
   text;
@@ -2041,7 +2057,7 @@ function carryTurn() {
     typeof text !== "string" ||
     guard.lost ||
     request.inspect ||
-    (request.carries ?? 0) >= maxAutoCarries ||
+    (request.carries ?? 0) >= autoCarries() ||
     browserCommand(text) ||
     desktopCommand(text) ||
     shortcuts.match(text, config.language)

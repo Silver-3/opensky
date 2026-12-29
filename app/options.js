@@ -13,6 +13,9 @@ const options = {
   oneWindow: flag,
   automaticUpdates: flag,
   reviewMode: (value) => ["matters", "all", "never"].includes(value),
+  // PRODUCT.md ACT-16: how many extra turns the AI gets after a result
+  // Opensky couldn't confirm, before the request pauses and asks.
+  retries: (value) => Number.isInteger(value) && value >= 0 && value <= 10,
   speed: (value) => ["", "priority", "ultrafast"].includes(value),
   pointerMode: (value) => value === pointerMode(value),
   language: (value) =>

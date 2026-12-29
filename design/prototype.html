@@ -3040,7 +3040,8 @@
         heard: false,
         perm: {},
         where: "both",
-        set: {},
+        // retries: index into the More choices. 1 is the suggested 3 turns.
+        set: { retries: 1 },
         page: "main",
         ai: "ChatGPT",
         model: "GPT-6.1 Terra",
@@ -4236,7 +4237,7 @@
         l
           .map(
             (m, i) =>
-              `<button class="md" data-set="${k}:${i}" aria-pressed="${(S.set[k] || 0) === i}"><i></i><span>${m[0]}<small>${m[1]}</small></span>${m[2] ? `<em>${m[2]}</em>` : ""}</button>`,
+              `<button class="md" data-set="${k}:${i}" aria-pressed="${(S.set[k] || 0) === i}"><i></i><span>${m[0]}${m[1] ? `<small>${m[1]}</small>` : ""}</span>${m[2] ? `<em>${m[2]}</em>` : ""}</button>`,
           )
           .join("");
       const seg = (k, l, now) =>
@@ -4436,7 +4437,22 @@
         more() {
           return page(
             "More",
-            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}${line("One window only", S.set.one ? "Focus the window, open the bar with your shortcut and type “use this window”." : "Keep other windows out of view.", sw(S.set.one, "one", "One window only"))}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "Up to date", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
+            `${link("What you can say", "Quick commands that skip your AI", "", 'data-pg="cmds"')}${link("Instructions", "How Opensky should work with you", "", 'data-pg="inst"')}<div class="lab">If a result can’t be confirmed</div>${pick(
+              "retries",
+              [
+                [
+                  "Ask me right away",
+                  "Pause at the first result Opensky can’t confirm",
+                ],
+                [
+                  "Let the AI check 3 times",
+                  "It sees a new picture each time and decides",
+                  "Suggested",
+                ],
+                ["Let the AI check 5 times"],
+                ["Let the AI check 10 times"],
+              ],
+            )}${line("One window only", S.set.one ? "Focus the window, open the bar with your shortcut and type “use this window”." : "Keep other windows out of view.", sw(S.set.one, "one", "One window only"))}${line("Slower mouse", "So you can follow along", sw(S.set.slow, "slow", "Slower mouse"))}${line("Share button names", "Helps your AI find things. Names can include private text.", sw(S.set.names, "names", "Share button names"))}${link("Updates", "Up to date", "", 'data-pg="upd"')}${link("Set up again", "", "", 'data-go="welcome"')}`,
           );
         },
         cmds() {
@@ -6364,7 +6380,7 @@
           sv: 0,
           mode: "idle",
           heard: false,
-          set: {},
+          set: { retries: 1 },
           page: "main",
         });
         $("#over").innerHTML = "";

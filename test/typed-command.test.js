@@ -449,6 +449,68 @@ test("a request that takes long pauses and carries on where it was", async (t) =
   command.stop();
 });
 
+// The desktop could not confirm where the pointer ended up. This used to
+// land on "That didn't work" with a Try again button, so every slow desktop
+// made the person press it again and again. PRODUCT.md ACT-16: the AI gets
+// more turns of its own, up to the limit chosen in Settings, and only then
+// does Opensky pause. Opensky itself never sends the input again.
+test("a pointer the desktop can't confirm carries on to the limit, then pauses", async (t) => {
+  for (const [retries, asks] of [
+    // The default limit is three more turns, so four asks in total.
+    [undefined, 4],
+    [1, 2],
+    // Zero asks right away: the very first failure pauses.
+    [0, 1],
+  ]) {
+    const asked = [];
+    class Client {
+      constructor(_, callbacks) {
+        Object.assign(this, callbacks);
+      }
+      async ask(text) {
+        asked.push(text);
+        this.error(
+          "Paused · The desktop could not confirm the pointer position",
+        );
+      }
+      close() {}
+      interrupt() {}
+    }
+    const command = loadCommand(
+      t,
+      Client,
+      {},
+      () => ({ x: 0, y: 0 }),
+      retries === undefined ? {} : { config: { retries } },
+    );
+    t.after(command.stop);
+    await command({}, "Fill in the list");
+    // Let each automatic turn reach the AI before the next one.
+    for (let i = 0; i < 100 && asked.length < asks; i++) await tick();
+    assert.equal(asked.length, asks);
+    if (asks > 1) assert.match(asked[1], /^Carry on with this request/);
+    const { kind, notice } = command.last();
+    // A pause with Carry on, never the old failure sheet.
+    assert.equal(kind, "notice");
+    assert.equal(notice.title, "Paused");
+    assert.equal(
+      notice.text,
+      "The desktop could not confirm the pointer position",
+    );
+    assert.deepEqual(
+      [notice.left, notice.right],
+      [
+        { label: "Stop", act: "dismiss" },
+        { label: "Carry on", act: "carry" },
+      ],
+    );
+    // Carrying on by hand after the limit re-runs the request.
+    await command.next("carry");
+    for (let i = 0; i < 100 && asked.length < asks + 1; i++) await tick();
+    assert.match(asked.at(-1), /^Carry on with this request/);
+  }
+});
+
 test("a pause never looks like a finished request", async (t) => {
   for (const message of [
     "Paused. Ask to continue.",
