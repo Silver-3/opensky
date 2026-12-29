@@ -1500,8 +1500,11 @@ class Guard {
     };
     let frame = await next();
     let same = unchanged(frame);
-    // If pictures are late, the first one can still be from before.
-    for (let looks = this.lag ? 2 : 1; same && looks--;) {
+    // If pictures are late, the first one can still be from before. A page
+    // that paints slowly (a long list, a lazy grid) needs more of a moment
+    // before its content counts as still.
+    const firstLooks = step.action === "scroll" ? 5 : this.lag ? 2 : 1;
+    for (let looks = firstLooks; same && looks--;) {
       await this.delay(120);
       frame = await next();
       same = unchanged(frame);

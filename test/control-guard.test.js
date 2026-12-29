@@ -1091,6 +1091,22 @@ test("delayed local feedback counts and unrelated actions keep whole-frame check
   );
   assert.equal(guard.takeFrame().frame, "scrolled");
 });
+test("a page that paints slowly gets more of a moment to show a scroll", async () => {
+  const { guard } = setup({
+    screen: Array(5).fill("top of the list").concat("middle of the list"),
+  });
+  await guard.observe("top of the list");
+  guard.scrollChanged = (earlier, frame) => frame !== earlier;
+  await guard.after({ action: "scroll", dy: -300 }, false, {
+    scroll: { mouse: () => null },
+  });
+  // A long list or a lazy grid can stay still for a few frames after the
+  // wheel moved it. One look would call that change missing and stall.
+  assert.equal(guard.takeFrame().frame, "middle of the list");
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.stalled.length, 0);
+});
+
 test("cancellation discards pending approval and verification", async () => {
   const { guard, events } = setup({
     snapshot: () => view({ ...button, name: "Pay" }),

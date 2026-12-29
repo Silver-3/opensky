@@ -830,6 +830,13 @@ class Desktop:
                 fail(problem)
                 return False
             if not moved and self.fresh_cursor():
+                # A fresh reading already at the target confirms it. Moving
+                # there again would earn no new reading on a quiet screen,
+                # and then the wait would run out and pause the request.
+                if self.confirmed(target):
+                    self.pending_move = None
+                    done()
+                    return False
                 self.move(target)
                 moved, asked = True, False
             elif not moved and not entered and self.observed > self.requested:

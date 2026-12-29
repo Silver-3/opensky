@@ -2792,6 +2792,16 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         else checkPoint(last);
       }
     }
+    // The wheel scrolls whatever is under the pointer. Resting on window
+    // chrome — tabs, title bar, the top of the screen — scrolls nothing, so a
+    // scroll step aims at the middle of the display unless the pointer is
+    // already over the content it should move.
+    if (physical && a === "scroll" && s.x == null && !localOnly) {
+      const top = (last.y - bounds.y) / bounds.height < 0.15;
+      const middle =
+        !contains(bounds, last) || top ? await windowMiddle(bounds) : null;
+      if (middle) s = { ...s, ...middle };
+    }
     if (physical && (away || guard.concurrent || guard.backgroundWindow)) {
       if (windowOnly.active || localOnly || a !== "click" || s.x == null)
         throw Error(needsFocus);

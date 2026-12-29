@@ -909,6 +909,21 @@ class ScaledPointerTest(PointerCase):
                 self.done.assert_not_called()
                 self.desktop.notify.assert_not_called()
 
+    def test_a_second_move_onto_the_same_point_needs_no_new_reading(self):
+        # KWin stays quiet while the screen is, so moving onto where the
+        # pointer already is earns no new cursor metadata. A fresh reading
+        # that places it there confirms it instead of waiting for a frame.
+        d = self.desktop
+        self.frame((1442, 901), 1)
+        check = self.move()
+        self.time = 2.13
+        self.assertTrue(check())
+        self.frame((1243, 805), 2.2)
+        self.assertFalse(check())
+        self.done.assert_called_once()
+        self.fail.assert_not_called()
+        d.notify.assert_not_called()
+
     def test_a_refused_move_is_reported(self):
         self.frame((1442, 901), 1)
         check = self.move()
