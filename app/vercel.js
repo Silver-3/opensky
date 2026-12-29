@@ -70,6 +70,16 @@ class CustomGateway extends WhisperGateway {
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
   }
+  // Your own server may serve a Qwen, and a Qwen thinks its way through
+  // even small steps unless told otherwise — servers often default to as
+  // much thinking as the model allows. One click at a time needs a short
+  // look, not an essay. Only a Qwen model gets the parameter, so no other
+  // server ever sees it.
+  options() {
+    return /qwen/i.test(this.model ?? "")
+      ? { ...super.options?.(), reasoning: { effort: "low" } }
+      : super.options?.();
+  }
 }
 
 module.exports = { Vercel, CustomGateway, WhisperGateway, gatewayModels };

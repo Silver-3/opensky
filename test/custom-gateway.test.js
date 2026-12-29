@@ -348,6 +348,27 @@ test("your own server that repeats an ID is named as the cause in every language
   assert.equal(new Set(shown).size, shown.length);
 });
 
+test("a Qwen on your own server thinks briefly, every other model is left alone", async () => {
+  for (const [model, expected] of [
+    // The name a server lists, and the one a person types.
+    ["qwen4", { effort: "low" }],
+    ["Qwen4-35B-A3B", { effort: "low" }],
+    ["qwen3-vl:4b", { effort: "low" }],
+    ["vision/model", undefined],
+    ["llama-3.3-70b", undefined],
+  ]) {
+    const bodies = [];
+    await gateway(
+      async (_, init) => {
+        bodies.push(JSON.parse(init.body));
+        return chat({ content: "Done" });
+      },
+      { model, done: () => {} },
+    ).ask("Click Save");
+    assert.deepEqual(bodies[0].reasoning, expected);
+  }
+});
+
 test("Stop or a changed target discards your own server’s correction", async () => {
   for (const stop of [true, false]) {
     let calls = 0;
